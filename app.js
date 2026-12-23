@@ -358,7 +358,7 @@ function abrirNova(key) {
   $('oedp').textContent = key === 'casal' ? 'Orçamento total do casal (pode deixar 0 e definir depois).' : 'Orçamento (pode deixar 0 e definir depois).';
   $('oval').value = '';
   $('opadrao').hidden = true; $('oerr').hidden = true;
-  renderOesc(); $('oed').hidden = false; $('onome').focus();
+  renderOesc(); $('oed').hidden = false; $('onome').focus({ preventScroll: true });
 }
 function abrirOed(g, cat) {
   oed.nova = false;
@@ -379,7 +379,7 @@ function abrirOed(g, cat) {
 }
 // Põe o cursor no valor já selecionado (digitar substitui). setSelectionRange é o que funciona no iPhone.
 function focaValor() {
-  const i = $('oval'); i.focus();
+  const i = $('oval'); i.focus({ preventScroll: true });
   const sel = () => { try { i.setSelectionRange(0, i.value.length); } catch (_) { i.select(); } };
   sel(); setTimeout(() => { if (document.activeElement === i) sel(); }, 40);
 }
@@ -392,7 +392,6 @@ $('ocancel').addEventListener('click', fecharOed);
 $('oed').addEventListener('click', e => { if (e.target === $('oed')) fecharOed(); });
 $('oval').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvarOrc(); } });
 $('onome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); focaValor(); } });
-$('oed').addEventListener('transitionend', () => mostraCampo(document.activeElement));
 $('osalvar').addEventListener('click', salvarOrc);
 $('opadrao').addEventListener('click', () => {
   grava(deleteDoc(orcRef(state.mes, oed.g, oed.cat)));
@@ -997,27 +996,6 @@ onAuthStateChanged(auth, async user => {
   $('verif').hidden = true;
   conectar();
 });
-
-/* ---------- teclado do celular ---------- */
-const vv = window.visualViewport;
-function ajustaTela() {
-  if (!vv) return;
-  const st = document.documentElement.style;
-  st.setProperty('--vvh', Math.round(vv.height) + 'px');
-  st.setProperty('--vvt', Math.round(vv.offsetTop) + 'px');
-}
-function mostraCampo(el) {
-  if (!el || !(el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
-  const topo = vv ? vv.offsetTop : 0, altura = vv ? vv.height : innerHeight;
-  const r = el.getBoundingClientRect();
-  if (r.top < topo + 12 || r.bottom > topo + altura - 12) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
-}
-if (vv) {
-  vv.addEventListener('resize', () => { ajustaTela(); setTimeout(() => mostraCampo(document.activeElement), 60); });
-  vv.addEventListener('scroll', ajustaTela);
-  ajustaTela();
-}
-document.addEventListener('focusin', e => setTimeout(() => mostraCampo(e.target), 380));
 
 /* ---------- boot ---------- */
 state.form = novoForm();
