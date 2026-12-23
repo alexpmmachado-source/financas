@@ -99,28 +99,89 @@ main[hidden]{display:none!important}
 .actions .danger{color:#c62828;border-color:#e5a3a3}
 .actions button:disabled{opacity:.5;cursor:default}
 .ro{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:15px}
+/* fluxo do lançamento: caixas ligadas por setas */
+#formcard{--acc:light-dark(#002060,#8fb0ff);padding:16px 14px}
+.fluxo{list-style:none;margin:16px 0 0;padding:0;display:grid;gap:16px}
+.passo{position:relative;border:1.5px solid var(--line);border-radius:14px;background:var(--card)}
+.passo+.passo::before{content:'';position:absolute;left:22px;top:-17.5px;width:2px;height:11px;background:var(--line)}
+.passo+.passo::after{content:'';position:absolute;left:18px;top:-7.5px;border-left:5px solid transparent;border-right:5px solid transparent;border-top:6px solid var(--line)}
+.passo.ok+.passo::before{background:var(--acc)}
+.passo.ok+.passo::after{border-top-color:var(--acc)}
+.passo.ativo{border-color:var(--acc);box-shadow:0 2px 14px light-dark(rgba(0,32,96,.10),rgba(0,0,0,.35))}
+.passo.bloq{border-style:dashed}
+.passo.bloq .phead{opacity:.5}
+.phead{display:flex;align-items:center;gap:8px;padding-right:10px}
+.pbtn{flex:1;min-width:0;display:grid;grid-template-columns:26px minmax(0,1fr) auto;gap:10px;align-items:center;border:0;background:none;padding:10px 0 10px 10px;min-height:50px;text-align:left;color:var(--ink)}
+button.pbtn:disabled{cursor:default;opacity:1}
+.pno{width:26px;height:26px;border-radius:50%;display:grid;place-items:center;font-size:14px;font-weight:700;border:2px solid var(--line);color:var(--mut);line-height:1}
+.passo.ativo .pno,.passo.ok .pno{background:light-dark(var(--navy),#3557b7);border-color:light-dark(var(--navy),#3557b7);color:#fff}
+.ptx{min-width:0}
+.pt{display:block;font-size:16px;font-weight:700}
+.passo.ok:not(.ativo) .pt{font-size:12px;color:var(--mut);text-transform:uppercase;letter-spacing:.03em;line-height:1.2}
+.pv{display:block;font-size:16px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.pv:empty{display:none}
+.passo.bloq .pv{font-size:13px;font-weight:400;color:var(--mut);white-space:normal}
+#p-pag.ok .pv::before{content:'';display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--pc,transparent);margin-right:7px;vertical-align:1px}
+.palt{display:none;font-size:14px;font-weight:700;color:var(--acc)}
+.passo.ok:not(.ativo) .palt{display:block}
+.pskip{display:none;flex:none;border:1.5px dashed var(--line);background:none;border-radius:999px;min-height:34px;padding:0 12px;font-size:13.5px;font-weight:700;color:var(--mut)}
+.passo.ativo .pskip{display:block}
+.pskip[aria-pressed=true]{border-style:solid;border-color:var(--navy);background:var(--navy);color:#fff}
+.pbody{padding:0 10px 12px}
+.passo:not(.ativo) .pbody{display:none}
+.vrow{display:flex;align-items:center;gap:10px}
+.passo .money{margin-top:0;flex:1;min-width:0}
+.passo .money input{font-size:34px}
+.pok{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-size:16px;font-weight:700}
+.passo .err{margin-top:10px}
+.passo .seg{margin-top:0}
+.passo .seg button{min-height:46px;font-size:16px}
+.passo .two{margin-top:2px}
+.passo .actions{margin-top:14px}
 </style>
 <main class="wrap" id="v-lancar">
   <section class="card" id="formcard" aria-labelledby="ftitle">
     <h2 id="ftitle">Novo lançamento</h2>
     <div class="seg" id="aba" role="group" aria-label="Lista"></div>
-    <label class="money"><span>R$</span><input id="valor" inputmode="decimal" enterkeyhint="done" placeholder="0,00" autocomplete="off" aria-label="Valor"></label>
-    <p class="lbl">Categoria</p>
-    <div class="listas" id="cats" role="group" aria-label="Categoria"></div>
-    <p class="lbl">Pagamento</p>
-    <div class="listas pags" id="pags" role="group" aria-label="Pagamento"></div>
-    <p class="lbl">Quem</p>
-    <div class="seg" id="quem" role="group" aria-label="Quem" style="margin-top:0"></div>
-    <div class="two">
-      <label>Data<input type="date" id="data"></label>
-      <label>Anotação<input id="nota" placeholder="Ex.: mercado da semana" autocomplete="off"></label>
-    </div>
-    <p class="err" id="ferr" hidden></p>
+    <ol class="fluxo" id="fluxo">
+      <li class="passo" id="p-valor">
+        <div class="phead"><button type="button" class="pbtn" data-ir="valor"><span class="pno">1</span><span class="ptx"><span class="pt">Valor</span><span class="pv"></span></span><span class="palt">Alterar</span></button></div>
+        <div class="pbody">
+          <div class="vrow">
+            <label class="money"><span>R$</span><input id="valor" inputmode="decimal" enterkeyhint="next" placeholder="0,00" autocomplete="off" aria-label="Valor"></label>
+            <button type="button" class="pok" id="vok">Continuar</button>
+          </div>
+          <p class="err" id="verr" hidden></p>
+        </div>
+      </li>
+      <li class="passo" id="p-cat">
+        <div class="phead"><button type="button" class="pbtn" data-ir="cat"><span class="pno">2</span><span class="ptx"><span class="pt">Categoria</span><span class="pv"></span></span><span class="palt">Alterar</span></button><button type="button" class="pskip" id="semcat" aria-pressed="false">Sem categoria</button></div>
+        <div class="pbody"><div class="listas" id="cats" role="group" aria-label="Categoria"></div></div>
+      </li>
+      <li class="passo" id="p-pag">
+        <div class="phead"><button type="button" class="pbtn" data-ir="pag"><span class="pno">3</span><span class="ptx"><span class="pt">Pagamento</span><span class="pv"></span></span><span class="palt">Alterar</span></button></div>
+        <div class="pbody"><div class="listas pags" id="pags" role="group" aria-label="Pagamento"></div></div>
+      </li>
+      <li class="passo" id="p-quem">
+        <div class="phead"><button type="button" class="pbtn" data-ir="quem"><span class="pno">4</span><span class="ptx"><span class="pt">Quem</span><span class="pv"></span></span><span class="palt">Alterar</span></button></div>
+        <div class="pbody"><div class="seg" id="quem" role="group" aria-label="Quem"></div></div>
+      </li>
+      <li class="passo" id="p-fim">
+        <div class="phead"><div class="pbtn"><span class="pno">5</span><span class="ptx"><span class="pt">Finalizar</span><span class="pv"></span></span></div></div>
+        <div class="pbody">
+          <div class="two">
+            <label>Data<input type="date" id="data"></label>
+            <label>Anotação<input id="nota" placeholder="Ex.: mercado da semana" autocomplete="off"></label>
+          </div>
+          <p class="err" id="ferr" hidden></p>
+          <div class="actions">
+            <button class="primary" id="salvar" type="button">Lançar</button>
+            <button id="cancelar" type="button" hidden>Cancelar</button>
+          </div>
+        </div>
+      </li>
+    </ol>
     <p class="ro" id="ro" hidden>Este e-mail não tem acesso para lançar. Fale com o Alex.</p>
-    <div class="actions">
-      <button class="primary" id="salvar" type="button">Lançar</button>
-      <button id="cancelar" type="button" hidden>Cancelar</button>
-    </div>
   </section>
 
 <style>
@@ -403,6 +464,6 @@ html:has(#oed:not([hidden])){overflow:hidden}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=18"></script>
+<script type="module" src="./app.js?v=19"></script>
 </body>
 </html>

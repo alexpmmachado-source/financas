@@ -61,8 +61,12 @@ const rows = new Map();
 const state = { mes: hoje().slice(0, 7), filtro: 'Todos', edit: null, form: null, ovisao: null, sel: null, selDel: false };
 function novoForm(aba) {
   aba = LISTAS[aba] ? aba : (me && LISTAS[me] ? me : 'Casal');
-  return { aba, valor: '', cat: '', pag: '', quem: LISTAS[aba].quem, data: hoje(), nota: '' };
+  return { aba, valor: '', cat: '', pag: '', quem: '', data: hoje(), nota: '', passo: 'valor', ok: { valor: false, cat: false, pag: false, quem: false } };
 }
+/* Fluxo do lançamento: valor → categoria → pagamento → quem → finalizar */
+const PASSOS = ['valor', 'cat', 'pag', 'quem'];
+const proxPasso = f => PASSOS.find(p => !f.ok[p]) || 'fim';
+const podeIr = (f, p) => p === 'fim' ? PASSOS.every(q => f.ok[q]) : (f.ok[p] || p === proxPasso(f));
 
 /* ---------- render ---------- */
 function segHTML(items, sel) {
@@ -90,7 +94,8 @@ function renderForm() {
   gp[2].sort((a, b) => CARTOES.indexOf(a) - CARTOES.indexOf(b));
   const btnPag = p => `<button type="button" data-v="${esc(p)}" aria-pressed="${p === f.pag}" style="--c:${esc(corPag(p))};--fg:${fgPag(p)}">${esc(p)}</button>`;
   $('pags').innerHTML = colunas([['Caixinhas', gp[0].map(btnPag).join('')], ['Conta', gp[1].map(btnPag).join('')], ['Cartões', gp[2].map(btnPag).join('')]]);
-  $('quem').innerHTML = segHTML(QUEM, f.quem);
+  $('quem').innerHTML = segHTML(QUEM, f.ok.quem ? f.quem : '');
+  $('semcat').setAttribute('aria-pressed', String(f.ok.cat && !f.cat));
   if ($('valor').value !== f.valor) $('valor').value = f.valor;
   if ($('data').value !== f.data) $('data').value = f.data;
   if ($('nota').value !== f.nota) $('nota').value = f.nota;
@@ -100,7 +105,26 @@ function renderForm() {
   $('cancelar').hidden = !ed;
   $('ro').hidden = canWrite;
   for (const b of $('formcard').querySelectorAll('button,input')) b.disabled = !canWrite;
+  const resumo = { valor: brl.format(num(f.valor) || 0), cat: f.cat || 'Sem categoria', pag: f.pag, quem: f.quem };
+  for (const p of [...PASSOS, 'fim']) {
+    const li = $('p-' + p), ativo = f.passo === p, ok = p !== 'fim' && !!f.ok[p], bloq = !ativo && !podeIr(f, p);
+    li.classList.toggle('ativo', ativo); li.classList.toggle('ok', ok); li.classList.toggle('bloq', bloq);
+    li.querySelector('.pno').textContent = ok ? '✓' : String(p === 'fim' ? 5 : PASSOS.indexOf(p) + 1);
+    li.querySelector('.pv').textContent = p === 'fim' ? (bloq ? 'Libera depois de escolher quem' : '') : (ok && !ativo ? resumo[p] : '');
+    const btn = li.querySelector('button.pbtn');
+    if (btn) { btn.disabled = !canWrite || bloq; btn.setAttribute('aria-expanded', String(ativo)); }
+  }
+  $('p-pag').style.setProperty('--pc', f.pag ? corPag(f.pag) : 'transparent');
 }
+function mostraPasso() {
+  requestAnimationFrame(() => {
+    const el = $('p-' + state.form.passo); if (!el || $('v-lancar').hidden) return;
+    const r = el.getBoundingClientRect();
+    if (r.top < 8 || r.top > innerHeight * 0.6) window.scrollTo({ top: Math.max(0, scrollY + r.top - 12), behavior: 'smooth' });
+  });
+}
+function avanca() { const f = state.form; f.passo = proxPasso(f); renderForm(); mostraPasso(); }
+function erroValor(t) { $('verr').textContent = t; $('verr').hidden = !t; }
 function doMes() { return [...rows.values()].filter(r => r.mes === state.mes); }
 function renderTopo() {
   $('mes').textContent = nomeMes(state.mes);
@@ -488,26 +512,43 @@ $('aba').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const f = state.form, aba = b.dataset.v, L = LISTAS[aba];
   f.aba = aba;
-  if (!L.cats.includes(f.cat)) f.cat = '';
-  if (!L.pags.includes(f.pag)) f.pag = '';
-  if (!state.edit) f.quem = L.quem;
+  if (f.cat && !L.cats.includes(f.cat)) { f.cat = ''; f.ok.cat = false; }
+  if (f.pag && !L.pags.includes(f.pag)) { f.pag = ''; f.ok.pag = false; }
+  if (f.passo !== 'valor' && !podeIr(f, f.passo)) f.passo = proxPasso(f);
   renderForm();
 });
-$('cats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.form.cat = state.form.cat === b.dataset.v ? '' : b.dataset.v; renderForm(); });
-$('pags').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.form.pag = b.dataset.v; erro(''); renderForm(); });
-$('quem').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.form.quem = b.dataset.v; renderForm(); });
-$('valor').addEventListener('input', e => { state.form.valor = e.target.value; erro(''); $('salvar').textContent = state.edit ? 'Salvar alteração' : (num(state.form.valor) > 0 ? 'Lançar ' + brl.format(num(state.form.valor)) : 'Lançar'); });
-$('valor').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvar(); } });
+$('cats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.form.cat = b.dataset.v; state.form.ok.cat = true; avanca(); });
+$('semcat').addEventListener('click', () => { state.form.cat = ''; state.form.ok.cat = true; avanca(); });
+$('pags').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.form.pag = b.dataset.v; state.form.ok.pag = true; erro(''); avanca(); });
+$('quem').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.form.quem = b.dataset.v; state.form.ok.quem = true; avanca(); });
+$('valor').addEventListener('input', e => { state.form.valor = e.target.value; erroValor(''); $('salvar').textContent = state.edit ? 'Salvar alteração' : (num(state.form.valor) > 0 ? 'Lançar ' + brl.format(num(state.form.valor)) : 'Lançar'); });
+function continuar() {
+  const f = state.form;
+  if (!(num(f.valor) > 0)) { erroValor('Digite o valor.'); $('valor').focus(); return; }
+  erroValor(''); f.ok.valor = true; $('valor').blur(); avanca();
+}
+$('valor').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); continuar(); } });
+$('vok').addEventListener('click', continuar);
+$('fluxo').addEventListener('click', e => {
+  const b = e.target.closest('button.pbtn'); if (!b) return;
+  const f = state.form, p = b.dataset.ir;
+  if (!p || p === f.passo) return;
+  if (f.passo === 'valor') f.ok.valor = num(f.valor) > 0;
+  if (!podeIr(f, p)) { renderForm(); return; }
+  f.passo = p; erroValor(''); renderForm(); mostraPasso();
+  if (p === 'valor') { const i = $('valor'); i.focus(); try { i.setSelectionRange(0, i.value.length); } catch (_) {} }
+});
 $('data').addEventListener('input', e => { state.form.data = e.target.value; });
 $('nota').addEventListener('input', e => { state.form.nota = e.target.value; });
 $('salvar').addEventListener('click', salvar);
-$('cancelar').addEventListener('click', () => { state.edit = null; state.form = novoForm(state.form.aba); erro(''); renderForm(); });
+$('cancelar').addEventListener('click', () => { state.edit = null; state.form = novoForm(state.form.aba); erro(''); erroValor(''); renderForm(); mostraPasso(); });
 
 function salvar() {
   if (!canWrite) return;
   const f = state.form, v = num(f.valor);
-  if (!(v > 0)) { erro('Digite o valor.'); $('valor').focus(); return; }
-  if (!f.pag) { erro('Escolha a forma de pagamento.'); return; }
+  if (!(v > 0)) { f.ok.valor = false; f.passo = 'valor'; renderForm(); erroValor('Digite o valor.'); mostraPasso(); return; }
+  if (!f.pag) { f.ok.pag = false; f.passo = proxPasso(f); renderForm(); mostraPasso(); return; }
+  if (!PASSOS.every(q => f.ok[q])) { f.passo = proxPasso(f); renderForm(); mostraPasso(); return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.data)) { erro('Escolha a data.'); return; }
   const dados = { aba: f.aba, data: f.data, mes: f.data.slice(0, 7), pagamento: f.pag, categoria: f.cat, valor: Math.round(v * 100) / 100,
     quem: f.quem, nota: f.nota.trim(), pessoa: me || '', atualizado: Date.now() };
@@ -524,9 +565,9 @@ function salvar() {
     grava(setDoc(doc(collection(fs, 'lancamentos')), dados));
     toast('Lançado ' + brl.format(dados.valor) + (dados.mes !== state.mes ? ' em ' + nomeMes(dados.mes).toLowerCase() : '') + offline);
   }
-  const keep = { aba: f.aba, pag: f.pag, data: f.data };
-  state.form = novoForm(keep.aba); state.form.pag = keep.pag; state.form.data = keep.data;
-  renderForm();
+  const keep = { aba: f.aba, data: f.data };
+  state.form = novoForm(keep.aba); state.form.data = keep.data;
+  renderForm(); mostraPasso();
 }
 
 /* ---------- list / month ---------- */
@@ -545,8 +586,10 @@ $('lista').addEventListener('click', e => {
   }
   state.sel = null; state.selDel = false; renderLista();
   state.edit = r.id;
-  state.form = { aba: LISTAS[r.aba] ? r.aba : 'Casal', valor: String(r.valor).replace('.', ','), cat: r.categoria || '', pag: r.pagamento || '', quem: r.quem || 'Os dois', data: r.data, nota: r.nota || '' };
-  erro(''); renderForm();
+  state.form = { aba: LISTAS[r.aba] ? r.aba : 'Casal', valor: String(r.valor).replace('.', ','), cat: r.categoria || '', pag: r.pagamento || '', quem: r.quem || 'Os dois', data: r.data, nota: r.nota || '',
+    passo: 'fim', ok: { valor: true, cat: true, pag: !!r.pagamento, quem: true } };
+  if (!state.form.ok.pag) state.form.passo = 'pag';
+  erro(''); erroValor(''); renderForm();
   $('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 $('filtro').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.filtro = b.dataset.v; state.sel = null; state.selDel = false; renderLista(); });
