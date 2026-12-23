@@ -202,7 +202,7 @@ function linhaOrc(g, cat, o, gasto, editavel) {
     `<span class="l2">Gasto <b class="${passou ? 'neg' : ''}">${esc(brl.format(zero(gasto)))}</b> de ${esc(brl.format(o.v))}</span></button></li>`;
 }
 let gid = 0;
-const grupo = (titulo, corpo) => { const id = 'gt' + (++gid); return `<section class="card" aria-labelledby="${id}"><h3 class="gtit" id="${id}">${esc(titulo)}</h3>${corpo}</section>`; };
+const grupo = (titulo, corpo, orcado) => { const id = 'gt' + (++gid); return `<section class="card" aria-labelledby="${id}"><h3 class="gtit" id="${id}"><span>${esc(titulo)}</span><span class="gval"><small>Orçado</small>${esc(brl.format(orcado))}</span></h3>${corpo}</section>`; };
 function renderOrcamento() {
   const V = state.ovisao || me || 'Casal';
   $('otit').textContent = 'Orçamento de ' + nomeMes(state.mes).split(' ')[0].toLowerCase();
@@ -212,13 +212,14 @@ function renderOrcamento() {
   let tO = 0, tG = 0, html = '';
   if (V === 'Casal') {
     const lis = ordem('casal').map(cat => { const o = orcEf('casal', cat), g = G.casal[cat] || 0; tO += o.v; tG += g; return linhaOrc('casal', cat, o, g, true); }).join('');
-    html = grupo('Despesas do casal', `<ul class="orc">${lis}</ul>`);
+    html = grupo('Despesas do casal', `<ul class="orc">${lis}</ul>`, tO);
   } else {
-    const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; return linhaOrc('casal', cat, o, g, false); }).join('');
+    let tC = 0;
+    const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; tC += o.v; return linhaOrc('casal', cat, o, g, false); }).join('');
     let tI = 0;
     const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; tI += o.v; return linhaOrc(V, cat, o, g, true); }).join('');
-    html = grupo('Individual', lisI ? `<ul class="orc">${lisI}</ul><div class="ototal"><span>Total</span><b>${esc(brl.format(tI))}</b></div>` : '<p class="nota">Nenhuma categoria individual ainda.</p>') +
-      grupo('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), `<ul class="orc">${lisC}</ul>`);
+    html = grupo('Individual', lisI ? `<ul class="orc">${lisI}</ul>` : '<p class="nota">Nenhuma categoria individual ainda.</p>', tI) +
+      grupo('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), `<ul class="orc">${lisC}</ul>`, tC);
   }
   $('ogrupos').innerHTML = html;
   const sobra = zero(tO - tG);
