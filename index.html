@@ -77,7 +77,15 @@ main[hidden]{display:none!important}
 .chips button{border:1.5px solid var(--line);background:var(--card);border-radius:999px;min-height:40px;padding:0 14px;font-size:15px;display:inline-flex;align-items:center;gap:8px}
 .chips button[aria-pressed=true]{border-color:var(--navy);background:var(--navy);color:#fff}
 .chips i{width:12px;height:12px;border-radius:50%;flex:none}
-.pags button[aria-pressed=true]{border-color:transparent;color:var(--fg,#fff);background:var(--c)}
+.cols{display:grid;grid-template-columns:repeat(var(--n),minmax(0,1fr));gap:8px;align-items:start}
+.pags .cols{grid-template-columns:max-content minmax(0,1.35fr) minmax(0,1fr);gap:7px}
+.col{display:grid;gap:6px;align-content:start}
+.ctit{margin:0 0 2px;font-size:12px;font-weight:700;color:var(--mut);text-transform:uppercase;letter-spacing:.03em}
+.cvazio{margin:0;color:var(--mut);font-size:14px}
+.col button{width:100%;text-align:left;border:1.5px solid var(--line);background:var(--card);border-radius:10px;min-height:40px;padding:6px 9px;font-size:14px;line-height:1.2;color:var(--ink);overflow-wrap:break-word}
+.col button[aria-pressed=true]{border-color:var(--navy);background:var(--navy);color:#fff}
+.pags .col button{border-left:4px solid var(--c);padding:6px 7px;font-size:13.5px}
+.pags .col button[aria-pressed=true]{border-color:var(--c);background:var(--c);color:var(--fg,#fff)}
 .two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px;margin-top:18px}
 .two label{display:grid;gap:6px;font-size:14px;font-weight:700;color:var(--mut)}
 .two input{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;padding:0 12px;font-size:16px;font-weight:400;color:var(--ink);width:100%}
@@ -96,9 +104,9 @@ main[hidden]{display:none!important}
     <div class="seg" id="aba" role="group" aria-label="Lista"></div>
     <label class="money"><span>R$</span><input id="valor" inputmode="decimal" enterkeyhint="done" placeholder="0,00" autocomplete="off" aria-label="Valor"></label>
     <p class="lbl">Categoria</p>
-    <div class="chips" id="cats" role="group" aria-label="Categoria"></div>
+    <div class="listas" id="cats" role="group" aria-label="Categoria"></div>
     <p class="lbl">Pagamento</p>
-    <div class="chips pags" id="pags" role="group" aria-label="Pagamento"></div>
+    <div class="listas pags" id="pags" role="group" aria-label="Pagamento"></div>
     <p class="lbl">Quem</p>
     <div class="seg" id="quem" role="group" aria-label="Quem" style="margin-top:0"></div>
     <div class="two">
@@ -381,6 +389,6 @@ main[hidden]{display:none!important}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=12"></script>
+<script type="module" src="./app.js?v=13"></script>
 </body>
 </html>

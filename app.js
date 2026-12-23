@@ -71,8 +71,19 @@ function segHTML(items, sel) {
 function renderForm() {
   const f = state.form, L = LISTAS[f.aba];
   $('aba').innerHTML = segHTML(ABAS, f.aba);
-  $('cats').innerHTML = L.cats.map(c => `<button type="button" data-v="${esc(c)}" aria-pressed="${c === f.cat}">${esc(c)}</button>`).join('');
-  $('pags').innerHTML = L.pags.map(p => `<button type="button" data-v="${esc(p)}" aria-pressed="${p === f.pag}" style="--c:${esc(corPag(p))};--fg:${fgPag(p)}"><i style="background:${esc(corPag(p))}"></i>${esc(p)}</button>`).join('');
+  const colunas = cols => `<div class="cols" style="--n:${cols.length}">` + cols.map(([tit, itens]) => `<div class="col"><p class="ctit">${esc(tit)}</p>${itens || '<p class="cvazio">Nenhuma</p>'}</div>`).join('') + `</div>`;
+  const comCaixinha = new Set([...(CAIXINHAS.Casal || []), ...(f.aba !== 'Casal' ? (CAIXINHAS[f.aba] || []) : [])]);
+  const btnCat = c => `<button type="button" data-v="${esc(c)}" aria-pressed="${c === f.cat}">${esc(c)}</button>`;
+  $('cats').innerHTML = colunas([['Sem caixinha', L.cats.filter(c => !comCaixinha.has(c)).map(btnCat).join('')], ['Com caixinha', L.cats.filter(c => comCaixinha.has(c)).map(btnCat).join('')]]);
+  const grupoPag = p => p === 'Guardar' || p === 'Resgatar' ? 0 : CARTOES.includes(p) ? 2 : 1;
+  const posConta = p => p === 'Entrada' ? 0 : p === 'Débito' ? 1 : 2;
+  const gp = [[], [], []];
+  for (const p of L.pags) gp[grupoPag(p)].push(p);
+  gp[0].sort((a, b) => (a === 'Guardar' ? 0 : 1) - (b === 'Guardar' ? 0 : 1));
+  gp[1].sort((a, b) => posConta(a) - posConta(b) || a.localeCompare(b, 'pt-BR'));
+  gp[2].sort((a, b) => CARTOES.indexOf(a) - CARTOES.indexOf(b));
+  const btnPag = p => `<button type="button" data-v="${esc(p)}" aria-pressed="${p === f.pag}" style="--c:${esc(corPag(p))};--fg:${fgPag(p)}">${esc(p)}</button>`;
+  $('pags').innerHTML = colunas([['Caixinhas', gp[0].map(btnPag).join('')], ['Conta', gp[1].map(btnPag).join('')], ['Cartões', gp[2].map(btnPag).join('')]]);
   $('quem').innerHTML = segHTML(QUEM, f.quem);
   if ($('valor').value !== f.valor) $('valor').value = f.valor;
   if ($('data').value !== f.data) $('data').value = f.data;
@@ -805,7 +816,7 @@ function conectar() {
     const d = s.exists() ? s.data() : null;
     CAIXINHAS = { Casal: [], Alex: [], Mari: [] };
     if (d) for (const k of ABAS) if (Array.isArray(d[k])) CAIXINHAS[k] = d[k];
-    renderCaixinhas(); renderOrcamento(); renderFaturas();
+    renderCaixinhas(); renderOrcamento(); renderFaturas(); renderForm();
   }, erroDados));
   unsubs.push(onSnapshot(collection(fs, 'movimentos'), snap => {
     for (const ch of snap.docChanges()) { if (ch.type === 'removed') movs.delete(ch.doc.id); else movs.set(ch.doc.id, { ...ch.doc.data(), id: ch.doc.id }); }
