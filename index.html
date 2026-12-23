@@ -10,6 +10,7 @@
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <meta name="apple-mobile-web-app-title" content="Finanças">
 <link rel="manifest" href="./manifest.webmanifest">
+<link rel="modulepreload" href="./fb.js">
 <link rel="apple-touch-icon" href="./apple-touch-icon.png">
 <link rel="icon" href="./favicon.png" type="image/png">
 <style>
@@ -155,7 +156,7 @@ button.pbtn:disabled{cursor:default;opacity:1}
         </div>
       </li>
       <li class="passo" id="p-cat">
-        <div class="phead"><button type="button" class="pbtn" data-ir="cat"><span class="pno">2</span><span class="ptx"><span class="pt">Categoria</span><span class="pv"></span></span><span class="palt">Alterar</span></button><button type="button" class="pskip" id="semcat" aria-pressed="false">Sem categoria</button></div>
+        <div class="phead"><button type="button" class="pbtn" data-ir="cat"><span class="pno">2</span><span class="ptx"><span class="pt">Categoria</span><span class="pv"></span></span><span class="palt">Alterar</span></button><button type="button" class="pskip" id="semcat" data-v="" aria-pressed="false">Sem categoria</button></div>
         <div class="pbody"><div class="listas" id="cats" role="group" aria-label="Categoria"></div></div>
       </li>
       <li class="passo" id="p-pag">
@@ -378,6 +379,7 @@ html:has(#oed:not([hidden])){overflow:hidden}
 .pick button{min-height:52px;border-radius:14px;border:0;font-size:18px;font-weight:700;color:#14161a}
 </style>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="novav" id="novav" hidden role="status"><span>Nova versão do app pronta.</span><button type="button" id="novavb">Atualizar</button></div>
 <div class="hud" id="hud" hidden role="status" aria-live="polite">
   <div class="hudbox">
     <svg class="hudsvg" viewBox="0 0 52 52" aria-hidden="true"><circle class="hc" cx="26" cy="26" r="24"/><path class="hk" d="M15 27.5l7.5 7.5L38 19"/></svg>
@@ -403,6 +405,20 @@ html:has(#oed:not([hidden])){overflow:hidden}
 @keyframes hudpop{50%{transform:scale(1.1)}}
 @keyframes hudin{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
 @keyframes hudout{to{opacity:0;transform:scale(.94)}}
+/* toque: o botão "afunda" ao apertar, linhas acendem, a opção escolhida dá um pulinho */
+html{-webkit-tap-highlight-color:transparent}
+button,a,summary,label,input{touch-action:manipulation}
+button,.tabs a,summary{transition:transform .14s cubic-bezier(.3,.7,.4,1),background-color .18s ease,border-color .18s ease,color .18s ease,box-shadow .18s ease}
+button:not(:disabled):active,.tabs a:active{transform:scale(.95)}
+.list .lrow,.orc .orow,.cxrow,button.pbtn{border-radius:12px}
+.list .lrow:active,.orc .orow:active,.cxrow:active,button.pbtn:not(:disabled):active{transform:none;background:var(--soft)}
+.tocado{animation:tocou .3s cubic-bezier(.3,.7,.4,1.4)}
+@keyframes tocou{0%{transform:scale(.9)}55%{transform:scale(1.06)}100%{transform:none}}
+.passo.ativo .pbody{animation:abre .24s ease-out}
+@keyframes abre{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
+.novav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:25;display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;border-radius:14px;padding:8px 8px 8px 16px;box-shadow:0 8px 28px rgba(0,0,0,.3);font-size:15px;width:max-content;max-width:calc(100% - 24px)}
+.novav[hidden]{display:none}
+.novav button{border:0;background:#fff;color:var(--navy);border-radius:10px;min-height:40px;padding:0 14px;font-weight:700;font-size:15px}
 @media (prefers-reduced-motion:reduce){.hudbox,.hudsvg,.hc,.hk{animation:none}.hc{stroke-dashoffset:0;fill:#2ecc71}.hk{stroke-dashoffset:0}}
 </style>
 <div class="pick" id="pick" hidden role="dialog" aria-modal="true" aria-labelledby="ptitle">
@@ -491,6 +507,6 @@ html:has(#oed:not([hidden])){overflow:hidden}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=20"></script>
+<script type="module" src="./app.js?v=21"></script>
 </body>
 </html>

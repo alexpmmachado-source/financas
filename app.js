@@ -37,6 +37,8 @@ const gradCartao = c => GRAD[c] || 'linear-gradient(180deg,#90a4ae,#37474f 55%,#
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
 const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const COL = new Intl.Collator('pt-BR'), COLB = new Intl.Collator('pt-BR', { sensitivity: 'base' });
+const cmp = (a, b) => (a < b ? -1 : a > b ? 1 : 0);
 const num2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const $ = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -90,7 +92,7 @@ function renderForm() {
   const gp = [[], [], []];
   for (const p of L.pags) gp[grupoPag(p)].push(p);
   gp[0].sort((a, b) => (a === 'Guardar' ? 0 : 1) - (b === 'Guardar' ? 0 : 1));
-  gp[1].sort((a, b) => posConta(a) - posConta(b) || a.localeCompare(b, 'pt-BR'));
+  gp[1].sort((a, b) => posConta(a) - posConta(b) || COL.compare(a, b));
   gp[2].sort((a, b) => CARTOES.indexOf(a) - CARTOES.indexOf(b));
   const btnPag = p => `<button type="button" data-v="${esc(p)}" aria-pressed="${p === f.pag}" style="--c:${esc(corPag(p))};--fg:${fgPag(p)}">${esc(p)}</button>`;
   $('pags').innerHTML = colunas([['Caixinhas', gp[0].map(btnPag).join('')], ['Conta', gp[1].map(btnPag).join('')], ['Cartões', gp[2].map(btnPag).join('')]]);
@@ -140,7 +142,7 @@ function renderLista() {
   $('filtro').innerHTML = segHTML(['Todos', ...ABAS], state.filtro);
   let list = doMes();
   if (state.filtro !== 'Todos') list = list.filter(r => r.aba === state.filtro);
-  list.sort((a, b) => b.data.localeCompare(a.data) || (b.criado || 0) - (a.criado || 0));
+  list.sort((a, b) => cmp(b.data, a.data) || (b.criado || 0) - (a.criado || 0));
   $('cnt').textContent = list.length ? list.length + (list.length === 1 ? ' lançamento' : ' lançamentos') : '';
   $('vazio').hidden = !(loaded && list.length === 0);
   $('lista').innerHTML = list.map(r => {
@@ -240,7 +242,7 @@ function renderFaturas() {
   $('fpess').innerHTML = ['Alex', 'Mari'].map(p => `<div class="${p === me ? 'eu' : ''}"><span>${esc(p)}${p === me ? ' (você)' : ''}</span><b>${esc(brl.format(zero(tot[p])))}</b></div>`).join('');
   $('fcards').innerHTML = CARTOES.map(c => {
     const x = f[c], total = zero(x.Alex + x.Mari);
-    const itens = x.itens.slice().sort((a, b) => a.r.data.localeCompare(b.r.data) || (a.r.criado || 0) - (b.r.criado || 0));
+    const itens = x.itens.slice().sort((a, b) => cmp(a.r.data, b.r.data) || (a.r.criado || 0) - (b.r.criado || 0));
     const lis = itens.map(({ r, s }) => `<li><span>${esc(r.data.slice(8))}/${esc(r.data.slice(5, 7))}</span><span>${esc(r.nota || r.categoria || r.pagamento)} · ${esc(r.quem || '')}</span><b>${s < 0 ? '− ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b></li>`).join('');
     return `<article class="cc" style="--g:${esc(gradCartao(c))}"><header><h3>${esc(c)}</h3><span class="big">${esc(brl.format(total))}</span></header>` +
       `<span class="sub">Compras ${esc(brl.format(x.compras))} · Pagamentos ${esc(brl.format(x.pagos))}</span>` +
@@ -475,15 +477,32 @@ function salvarOrc() {
 }
 
 /* ---------- views ---------- */
+const abaAtual = () => ({ '#faturas': 'faturas', '#orcamento': 'orcamento', '#caixinhas': 'caixinhas' })[location.hash] || 'lancar';
 function renderView() {
-  const v = ({ '#faturas': 'faturas', '#orcamento': 'orcamento', '#caixinhas': 'caixinhas' })[location.hash] || 'lancar';
+  const v = abaAtual();
   for (const k of ['lancar', 'faturas', 'orcamento', 'caixinhas']) { $('v-' + k).hidden = v !== k; $('t-' + k).setAttribute('aria-current', v === k ? 'page' : 'false'); }
-  if (v === 'faturas') renderFaturas();
-  if (v === 'orcamento') renderOrcamento();
-  if (v === 'caixinhas') renderCaixinhas(true);
+  if (v === 'lancar' && sujo.delete('lista')) renderLista();
+  if (v === 'faturas') { sujo.delete('faturas'); renderFaturas(); }
+  if (v === 'orcamento') { sujo.delete('orcamento'); renderOrcamento(); }
+  if (v === 'caixinhas') { sujo.delete('caixinhas'); renderCaixinhas(true); }
 }
 addEventListener('hashchange', renderView);
-function renderAll() { renderTopo(); renderForm(); renderLista(); renderFaturas(); renderOrcamento(); renderCaixinhas(); renderView(); }
+/* Desenho agendado: várias mudanças no mesmo instante viram um desenho só, e as abas escondidas
+   ficam marcadas para desenhar quando forem abertas. */
+const sujo = new Set(['lista', 'faturas', 'orcamento', 'caixinhas']);
+const ABA_DE = { lista: 'lancar', faturas: 'faturas', orcamento: 'orcamento', caixinhas: 'caixinhas' };
+const DESENHO = { lista: () => renderLista(), faturas: () => renderFaturas(), orcamento: () => renderOrcamento(), caixinhas: () => renderCaixinhas() };
+let quadro = 0;
+function agenda(...partes) { for (const p of partes) sujo.add(p); if (!quadro) quadro = requestAnimationFrame(desenha); }
+function desenha() {
+  if (quadro) { cancelAnimationFrame(quadro); quadro = 0; }
+  if (!state.form) return;
+  const v = abaAtual();
+  if (sujo.delete('topo')) renderTopo();
+  if (sujo.delete('form')) renderForm();
+  for (const p of ['lista', 'faturas', 'orcamento', 'caixinhas']) if (ABA_DE[p] === v && sujo.delete(p)) DESENHO[p]();
+}
+function renderAll() { agenda('topo', 'form', 'lista', 'faturas', 'orcamento', 'caixinhas'); renderView(); }
 function status(t) { $('status').textContent = t; }
 function atualizaStatus() {
   let t = '';
@@ -517,10 +536,18 @@ $('aba').addEventListener('click', e => {
   if (f.passo !== 'valor' && !podeIr(f, f.passo)) f.passo = proxPasso(f);
   renderForm();
 });
-$('cats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.form.cat = b.dataset.v; state.form.ok.cat = true; avanca(); });
-$('semcat').addEventListener('click', () => { state.form.cat = ''; state.form.ok.cat = true; avanca(); });
-$('pags').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.form.pag = b.dataset.v; state.form.ok.pag = true; erro(''); avanca(); });
-$('quem').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.form.quem = b.dataset.v; state.form.ok.quem = true; avanca(); });
+let escolhendo = false;
+function escolhe(passo, b, aplica) {
+  if (escolhendo || !b || b.disabled) return;
+  escolhendo = true;
+  for (const x of $('p-' + passo).querySelectorAll('button[aria-pressed]')) x.setAttribute('aria-pressed', String(x === b));
+  aplica();
+  setTimeout(() => { escolhendo = false; if (state.form.passo === passo) avanca(); else renderForm(); }, 190);
+}
+$('cats').addEventListener('click', e => { const b = e.target.closest('button'); escolhe('cat', b, () => { state.form.cat = b.dataset.v; state.form.ok.cat = true; }); });
+$('semcat').addEventListener('click', e => escolhe('cat', e.currentTarget, () => { state.form.cat = ''; state.form.ok.cat = true; }));
+$('pags').addEventListener('click', e => { const b = e.target.closest('button'); escolhe('pag', b, () => { state.form.pag = b.dataset.v; state.form.ok.pag = true; erro(''); }); });
+$('quem').addEventListener('click', e => { const b = e.target.closest('button'); escolhe('quem', b, () => { state.form.quem = b.dataset.v; state.form.ok.quem = true; }); });
 $('valor').addEventListener('input', e => { state.form.valor = e.target.value; erroValor(''); $('salvar').textContent = state.edit ? 'Salvar alteração' : (num(state.form.valor) > 0 ? 'Lançar ' + brl.format(num(state.form.valor)) : 'Lançar'); });
 function continuar() {
   const f = state.form;
@@ -549,8 +576,11 @@ const resumoFeito = d => [brl.format(d.valor), d.categoria || d.pagamento].join(
 function mostraFeito(titulo, sub, nota) {
   const h = $('hud'); clearTimeout(hudT);
   $('hudt').textContent = titulo; $('huds').textContent = sub; $('hudn').textContent = nota || ''; $('hudn').hidden = !nota;
-  h.classList.remove('sai'); h.hidden = true; void h.offsetWidth; h.hidden = false;
-  hudT = setTimeout(() => { h.classList.add('sai'); hudT = setTimeout(() => { h.hidden = true; h.classList.remove('sai'); }, 260); }, nota ? 2200 : 1500);
+  const mostra = () => {
+    h.classList.remove('sai'); h.hidden = false;
+    hudT = setTimeout(() => { h.classList.add('sai'); hudT = setTimeout(() => { h.hidden = true; h.classList.remove('sai'); }, 260); }, nota ? 2200 : 1500);
+  };
+  if (h.hidden) mostra(); else { h.hidden = true; requestAnimationFrame(() => requestAnimationFrame(mostra)); }
 }
 function salvar() {
   if (!canWrite) return;
@@ -602,8 +632,9 @@ $('lista').addEventListener('click', e => {
   $('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 $('filtro').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.filtro = b.dataset.v; state.sel = null; state.selDel = false; renderLista(); });
-$('prev').addEventListener('click', () => { state.mes = somaMes(state.mes, -1); orcSel = null; renderTopo(); renderLista(); renderFaturas(); renderOrcamento(true); });
-$('next').addEventListener('click', () => { state.mes = somaMes(state.mes, 1); orcSel = null; renderTopo(); renderLista(); renderFaturas(); renderOrcamento(true); });
+function mudaMes(k) { state.mes = somaMes(state.mes, k); orcSel = null; agenda('topo', 'lista', 'faturas', 'orcamento', 'caixinhas'); desenha(); }
+$('prev').addEventListener('click', () => mudaMes(-1));
+$('next').addEventListener('click', () => mudaMes(1));
 
 /* ---------- who am I ---------- */
 const chaveMe = () => 'fc-me:' + ((auth.currentUser && auth.currentUser.email) || '').toLowerCase();
@@ -640,8 +671,8 @@ $('pick').addEventListener('click', e => {
 });
 
 /* ---------- categorias (editadas dentro do orçamento) ---------- */
-const ordAlfa = a => a.slice().sort((x, y) => x.localeCompare(y, 'pt-BR'));
-const mesmoNome = (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0;
+const ordAlfa = a => a.slice().sort((x, y) => COL.compare(x, y));
+const mesmoNome = (a, b) => COLB.compare(a, b) === 0;
 const limpaNome = t => String(t || '').trim().replace(/\s+/g, ' ');
 function gruposCats() {
   const casal = LISTAS.Casal.cats.slice();
@@ -726,7 +757,7 @@ function saldoCx(dono, nome) {
 }
 function detalheCx(nome, itens) {
   const f = cx.form;
-  const lista = itens.slice().sort((a, b) => String(b.data).localeCompare(String(a.data)) || b.criado - a.criado).map(it =>
+  const lista = itens.slice().sort((a, b) => cmp(String(b.data), String(a.data)) || b.criado - a.criado).map(it =>
     `<li><span class="cxd">${esc(String(it.data).slice(8))}/${esc(String(it.data).slice(5, 7))}</span>` +
     `<span class="cxn">${esc(it.tipo)}${it.nota ? ' · ' + esc(it.nota) : ''}${it.lanc ? '<i class="cxtag">lançamento</i>' : ''}</span>` +
     `<b class="${it.valor < 0 ? 'neg' : ''}">${it.valor < 0 ? '− ' : '+ '}${esc(brl.format(Math.abs(it.valor)))}</b>` +
@@ -850,7 +881,7 @@ async function exportar(soMes) {
   const wb = X.utils.book_new();
   for (const aba of ABAS) {
     const list = [...rows.values()].filter(r => r.aba === aba && (!soMes || r.mes === state.mes))
-      .sort((a, b) => a.data.localeCompare(b.data) || (a.criado || 0) - (b.criado || 0));
+      .sort((a, b) => cmp(a.data, b.data) || (a.criado || 0) - (b.criado || 0));
     const ws = X.utils.aoa_to_sheet([['Data', 'Pagamento', 'Categoria', 'Valor', 'Quem', 'Anotação'],
       ...list.map(r => [serial(r.data), r.pagamento, r.categoria || '', Number(r.valor) || 0, r.quem || '', r.nota || ''])]);
     list.forEach((r, i) => { ws['A' + (i + 2)].z = 'dd/mm/yy'; ws['D' + (i + 2)].z = '"R$" #,##0.00'; });
@@ -888,7 +919,8 @@ function conectar() {
   pararDados();
   const timer = setTimeout(() => { if (!loaded) status(rows.size ? 'Mostrando o que está guardado neste aparelho.' : 'Não consegui carregar ainda. Confira a internet.'); }, 10000);
   unsubs.push(onSnapshot(collection(fs, 'lancamentos'), { includeMetadataChanges: true }, snap => {
-    for (const ch of snap.docChanges()) {
+    const muds = snap.docChanges(), antes = loaded;
+    for (const ch of muds) {
       if (ch.type === 'removed') rows.delete(ch.doc.id);
       else rows.set(ch.doc.id, { ...ch.doc.data(), id: ch.doc.id });
     }
@@ -897,22 +929,22 @@ function conectar() {
     if (state.edit && !rows.has(state.edit)) { state.edit = null; renderForm(); }
     if (state.sel && !rows.has(state.sel)) { state.sel = null; state.selDel = false; }
     atualizaStatus();
-    renderTopo(); renderLista(); renderFaturas(); renderOrcamento(); renderCaixinhas();
-  }, e => { clearTimeout(timer); loaded = true; erroDados(e); renderLista(); }));
+    if (muds.length || loaded !== antes) agenda('topo', 'lista', 'faturas', 'orcamento', 'caixinhas');
+  }, e => { clearTimeout(timer); loaded = true; erroDados(e); agenda('lista'); }));
   unsubs.push(onSnapshot(doc(fs, 'config', 'caixinhas'), s => {
     const d = s.exists() ? s.data() : null;
     CAIXINHAS = { Casal: [], Alex: [], Mari: [] };
     if (d) for (const k of ABAS) if (Array.isArray(d[k])) CAIXINHAS[k] = d[k];
-    renderCaixinhas(); renderOrcamento(); renderFaturas(); renderForm();
+    agenda('caixinhas', 'orcamento', 'faturas', 'form');
   }, erroDados));
   unsubs.push(onSnapshot(collection(fs, 'movimentos'), snap => {
     for (const ch of snap.docChanges()) { if (ch.type === 'removed') movs.delete(ch.doc.id); else movs.set(ch.doc.id, { ...ch.doc.data(), id: ch.doc.id }); }
-    cxLoaded = true; renderCaixinhas(); renderOrcamento(); renderFaturas();
-  }, e => { cxLoaded = true; renderCaixinhas(); erroDados(e); }));
+    cxLoaded = true; agenda('caixinhas', 'orcamento', 'faturas');
+  }, e => { cxLoaded = true; agenda('caixinhas'); erroDados(e); }));
   unsubs.push(onSnapshot(doc(fs, 'config', 'divisao'), s => {
     const d = s.exists() ? s.data() : null;
     divisao = d && typeof d === 'object' ? { padrao: typeof d.padrao === 'number' ? d.padrao : 0.5, categorias: d.categorias || {} } : { padrao: 0.5, categorias: {} };
-    renderFaturas(); renderOrcamento();
+    agenda('faturas', 'orcamento');
   }, erroDados));
   unsubs.push(onSnapshot(doc(fs, 'config', 'listas'), s => {
     const d = s.exists() ? s.data() : null;
@@ -935,8 +967,8 @@ function conectar() {
   }, erroDados));
   unsubs.push(onSnapshot(collection(fs, 'orcamentos'), snap => {
     for (const ch of snap.docChanges()) { if (ch.type === 'removed') orcDocs.delete(ch.doc.id); else orcDocs.set(ch.doc.id, ch.doc.data()); }
-    rebuildOrc(); orcLoaded = true; renderOrcamento();
-  }, e => { orcLoaded = true; renderOrcamento(); erroDados(e); }));
+    rebuildOrc(); orcLoaded = true; agenda('orcamento');
+  }, e => { orcLoaded = true; agenda('orcamento'); erroDados(e); }));
   defineMe();
   atualizaStatus();
 }
@@ -1049,7 +1081,29 @@ onAuthStateChanged(auth, async user => {
   conectar();
 });
 
+/* ---------- toque ---------- */
+document.addEventListener('touchstart', () => {}, { passive: true });
+document.addEventListener('click', e => {
+  const b = e.target.closest('button[data-v]'); if (!b || b.disabled) return;
+  const box = b.parentElement && b.parentElement.closest('[id]'); if (!box) return;
+  const id = box.id, v = b.dataset.v;
+  requestAnimationFrame(() => {
+    const a = (document.getElementById(id) || document).querySelector('button[data-v="' + CSS.escape(v) + '"]'); if (!a) return;
+    a.classList.remove('tocado'); requestAnimationFrame(() => a.classList.add('tocado'));
+  });
+}, true);
+document.addEventListener('animationend', e => { if (e.animationName === 'tocou') e.target.classList.remove('tocado'); });
+
 /* ---------- boot ---------- */
 state.form = novoForm();
 renderAll();
-if ('serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });
+const MINHA_VERSAO = new URL(import.meta.url).searchParams.get('v') || '';
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.onmessage = e => { const d = e.data || {}; if (d.tipo === 'versao' && d.v && d.v !== MINHA_VERSAO) $('novav').hidden = false; };
+  addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').then(reg => {
+      document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') reg.update().catch(() => {}); });
+    }).catch(() => {});
+  });
+}
+$('novavb').addEventListener('click', () => location.reload());
