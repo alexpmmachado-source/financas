@@ -26,7 +26,7 @@ const QUEM = ['Alex', 'Mari', 'Os dois'];
 const QUEM_PADRAO = { Casal: 'Os dois', Alex: 'Alex', Mari: 'Mari' };
 let LISTAS = { Casal: { quem: 'Os dois', cats: [], pags: [] }, Alex: { quem: 'Alex', cats: [], pags: [] }, Mari: { quem: 'Mari', cats: [], pags: [] } };
 let COR = {}, CARTOES = [], GRAD = {}, ORC_CATS = { casal: [], Alex: [], Mari: [] }, PESSOAS = {};
-let pessoasCarregadas = false;
+let pessoasCarregadas = false, listasDoc = null;
 const corPag = p => COR[p] || (String(p).startsWith('Pagar') ? '#c62828' : '#607d8b');
 const fgPag = p => p === 'Resgatar' ? '#14161a' : '#fff';
 const gradCartao = c => GRAD[c] || 'linear-gradient(180deg,#90a4ae,#37474f 55%,#546e7a)';
@@ -235,6 +235,7 @@ function fecharOed() { $('oed').hidden = true; if (oed.btn && oed.btn.isConnecte
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('oed').hidden) fecharOed();
+  else if (!$('cated').hidden) { $('cated').hidden = true; catDel = null; }
   else if (!$('conta').hidden) $('conta').hidden = true;
 });
 $('ogrupos').addEventListener('click', e => {
@@ -413,6 +414,77 @@ $('pick').addEventListener('click', e => {
   defineMe();
 });
 
+/* ---------- categorias ---------- */
+let catDel = null;
+const ordAlfa = a => a.slice().sort((x, y) => x.localeCompare(y, 'pt-BR'));
+const mesmoNome = (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0;
+function gruposCats() {
+  const casal = LISTAS.Casal.cats.slice();
+  const ind = P => LISTAS[P].cats.filter(c => !casal.includes(c));
+  return { casal, Alex: ind('Alex'), Mari: ind('Mari') };
+}
+function salvarCats(g) {
+  const base = listasDoc ? JSON.parse(JSON.stringify(listasDoc)) : { listas: {}, cartoes: CARTOES, cores: COR, gradientes: GRAD, orcCats: ORC_CATS };
+  base.listas = base.listas || {};
+  base.listas.Casal = { quem: 'Os dois', pags: [], ...(base.listas.Casal || {}), cats: ordAlfa(g.casal) };
+  for (const P of ['Alex', 'Mari']) base.listas[P] = { quem: P, pags: [], ...(base.listas[P] || {}), cats: ordAlfa([...g.casal, ...g[P]]) };
+  const oc = { casal: [], Alex: [], Mari: [], ...(base.orcCats || {}) };
+  const ajusta = (atual, cats, outros) => {
+    const r = atual.filter(c => c !== outros && cats.includes(c));
+    for (const c of cats) if (!r.includes(c)) r.push(c);
+    if (atual.includes(outros)) r.push(outros);
+    return r;
+  };
+  oc.casal = ajusta(oc.casal, g.casal, 'Outros Casal');
+  oc.Alex = ajusta(oc.Alex, g.Alex, 'Outros Individual');
+  oc.Mari = ajusta(oc.Mari, g.Mari, 'Outros Individual');
+  base.orcCats = oc;
+  grava(setDoc(doc(fs, 'config', 'listas'), base));
+}
+function renderCatsEd() {
+  const g = gruposCats();
+  const sec = (key, titulo, lista) => `<section class="card"><h3 class="gtit"><span>${esc(titulo)}</span></h3>` +
+    (lista.length ? `<ul class="cedl">${lista.map(c => { const id = key + '|' + c, conf = catDel === id;
+      return `<li><span>${esc(c)}</span><button type="button" data-g="${esc(key)}" data-c="${esc(c)}" class="${conf ? 'conf' : ''}" aria-label="${conf ? 'Confirmar exclusão de ' : 'Excluir '}${esc(c)}">${conf ? 'Toque de novo' : 'Excluir'}</button></li>`; }).join('')}</ul>` : '<p class="nota">Nenhuma categoria ainda.</p>') +
+    `<form class="cadd" data-g="${esc(key)}"><input aria-label="Nova categoria (${esc(titulo)})" placeholder="Nova categoria" maxlength="30" autocomplete="off" enterkeyhint="done"><button type="submit">Adicionar</button></form></section>`;
+  $('cedbody').innerHTML = sec('casal', 'Do casal', g.casal) + sec('Alex', 'Só do Alex', g.Alex) + sec('Mari', 'Só da Mari', g.Mari);
+}
+function abrirCats() {
+  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+  catDel = null; $('conta').hidden = true; renderCatsEd(); $('cated').hidden = false; $('cedfechar').focus();
+}
+$('editcats').addEventListener('click', abrirCats);
+$('ccats').addEventListener('click', abrirCats);
+$('cedfechar').addEventListener('click', () => { $('cated').hidden = true; catDel = null; });
+$('cedbody').addEventListener('click', e => {
+  const b = e.target.closest('button[data-c]'); if (!b) return;
+  const key = b.dataset.g, cat = b.dataset.c, id = key + '|' + cat;
+  if (catDel !== id) { catDel = id; renderCatsEd(); return; }
+  catDel = null;
+  const g = gruposCats(); g[key] = g[key].filter(c => c !== cat);
+  if (state.form.cat === cat) state.form.cat = '';
+  salvarCats(g); toast('Categoria ' + cat + ' excluída');
+});
+$('cedbody').addEventListener('submit', e => {
+  e.preventDefault();
+  const f = e.target.closest('form.cadd'); if (!f) return;
+  const key = f.dataset.g, nome = f.querySelector('input').value.trim().replace(/\s+/g, ' ');
+  if (!nome) { toast('Digite o nome da categoria.'); return; }
+  const g = gruposCats();
+  const reservado = ['Outros Casal', 'Outros Individual'].some(c => mesmoNome(c, nome));
+  const noCasal = g.casal.some(c => mesmoNome(c, nome));
+  const noAlex = g.Alex.some(c => mesmoNome(c, nome)), naMari = g.Mari.some(c => mesmoNome(c, nome));
+  if (reservado) { toast('Esse nome é usado pelo orçamento. Escolha outro.'); return; }
+  if (noCasal) { toast(nome + ' já existe nas categorias do casal.'); return; }
+  if (key === 'casal' && (noAlex || naMari)) { toast(nome + ' já existe como categoria individual. Exclua de lá antes.'); return; }
+  if (key !== 'casal' && g[key].some(c => mesmoNome(c, nome))) { toast(nome + ' já existe.'); return; }
+  catDel = null;
+  g[key].push(nome);
+  salvarCats(g);
+  toast('Categoria ' + nome + ' adicionada');
+  setTimeout(() => { const i = $('cedbody').querySelector(`form[data-g="${CSS.escape(key)}"] input`); if (i) i.focus(); }, 50);
+});
+
 /* ---------- Excel ---------- */
 let xlsxP = null;
 function carregaXLSX() {
@@ -492,6 +564,7 @@ function conectar() {
   }, erroDados));
   unsubs.push(onSnapshot(doc(fs, 'config', 'listas'), s => {
     const d = s.exists() ? s.data() : null;
+    listasDoc = d;
     if (d && d.listas) {
       for (const a of ABAS) if (d.listas[a]) LISTAS[a] = { quem: d.listas[a].quem || QUEM_PADRAO[a], cats: d.listas[a].cats || [], pags: d.listas[a].pags || [] };
       CARTOES = Array.isArray(d.cartoes) ? d.cartoes : [];
@@ -500,6 +573,7 @@ function conectar() {
       rebuildOrc();
     }
     renderAll();
+    if (!$('cated').hidden) renderCatsEd();
   }, erroDados));
   unsubs.push(onSnapshot(doc(fs, 'config', 'pessoas'), s => {
     const d = s.exists() ? s.data() : null;
@@ -604,7 +678,7 @@ $('vsair').addEventListener('click', async () => { try { await signOut(auth); } 
 onAuthStateChanged(auth, async user => {
   if (!user) {
     pararDados(); renderAll();
-    $('verif').hidden = true; $('conta').hidden = true; $('pick').hidden = true;
+    $('verif').hidden = true; $('conta').hidden = true; $('pick').hidden = true; $('cated').hidden = true;
     modo = 'entrar'; renderModo(); $('login').hidden = false;
     return;
   }
