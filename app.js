@@ -1,0 +1,627 @@
+import {
+  initializeApp, initializeAuth, indexedDBLocalPersistence, browserLocalPersistence, onAuthStateChanged,
+  signInWithEmailAndPassword, createUserWithEmailAndPassword, sendEmailVerification, sendPasswordResetEmail,
+  signOut, reload, getIdToken, initializeFirestore, persistentLocalCache, persistentMultipleTabManager,
+  collection, doc, onSnapshot, setDoc, deleteDoc, writeBatch
+} from './fb.js';
+
+/* ---------- Firebase ---------- */
+const fbApp = initializeApp({
+  apiKey: 'AIzaSyBmqBc4b0IPQ4gyTmSNhmhppUJgDYACQ8w',
+  authDomain: 'financas-casal-d3abb.firebaseapp.com',
+  projectId: 'financas-casal-d3abb',
+  storageBucket: 'financas-casal-d3abb.firebasestorage.app',
+  messagingSenderId: '41717691298',
+  appId: '1:41717691298:web:11b6625307fcde232138fb'
+});
+const auth = initializeAuth(fbApp, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] });
+auth.languageCode = 'pt-BR';
+let fs;
+try { fs = initializeFirestore(fbApp, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) }); }
+catch (_) { fs = initializeFirestore(fbApp, {}); }
+
+/* ---------- constants (lists come from the database: config/listas) ---------- */
+const ABAS = ['Casal', 'Alex', 'Mari'];
+const QUEM = ['Alex', 'Mari', 'Os dois'];
+const QUEM_PADRAO = { Casal: 'Os dois', Alex: 'Alex', Mari: 'Mari' };
+let LISTAS = { Casal: { quem: 'Os dois', cats: [], pags: [] }, Alex: { quem: 'Alex', cats: [], pags: [] }, Mari: { quem: 'Mari', cats: [], pags: [] } };
+let COR = {}, CARTOES = [], GRAD = {}, ORC_CATS = { casal: [], Alex: [], Mari: [] }, PESSOAS = {};
+let pessoasCarregadas = false;
+const corPag = p => COR[p] || (String(p).startsWith('Pagar') ? '#c62828' : '#607d8b');
+const fgPag = p => p === 'Resgatar' ? '#14161a' : '#fff';
+const gradCartao = c => GRAD[c] || 'linear-gradient(180deg,#90a4ae,#37474f 55%,#546e7a)';
+const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
+const SEM = ['dom', 'seg', 'ter', 'qua', 'qui', 'sex', 'sáb'];
+const brl = new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' });
+const num2 = new Intl.NumberFormat('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const $ = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const pad = n => String(n).padStart(2, '0');
+const hoje = () => { const d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); };
+const ehGasto = r => !['Entrada', 'Guardar', 'Resgatar'].includes(r.pagamento) && !String(r.pagamento).startsWith('Pagar');
+function num(s) {
+  s = String(s ?? '').replace(/R\$|\s/g, '');
+  if (s.includes(',')) s = s.replace(/\./g, '').replace(',', '.');
+  const n = Number(s);
+  return Number.isFinite(n) ? n : NaN;
+}
+function nomeMes(m) { const [y, mm] = m.split('-').map(Number); const n = MESES[mm - 1]; return n.charAt(0).toUpperCase() + n.slice(1) + ' ' + y; }
+function somaMes(m, k) { let [y, mm] = m.split('-').map(Number); mm += k; while (mm < 1) { mm += 12; y--; } while (mm > 12) { mm -= 12; y++; } return y + '-' + pad(mm); }
+
+let divisao = { padrao: 0.5, categorias: {} };
+const orc = { padrao: {}, meses: {} }, orcDocs = new Map();
+let orcLoaded = false;
+let me = null, canWrite = true, loaded = false, pendente = false, acessoNegado = false, confirmDel = false;
+let unsubs = [];
+const rows = new Map();
+const state = { mes: hoje().slice(0, 7), filtro: 'Todos', edit: null, form: null, ovisao: null };
+function novoForm(aba) {
+  aba = LISTAS[aba] ? aba : (me && LISTAS[me] ? me : 'Casal');
+  return { aba, valor: '', cat: '', pag: '', quem: LISTAS[aba].quem, data: hoje(), nota: '' };
+}
+
+/* ---------- render ---------- */
+function segHTML(items, sel) {
+  return items.map(v => `<button type="button" data-v="${esc(v)}" aria-pressed="${v === sel}">${esc(v)}</button>`).join('');
+}
+function renderForm() {
+  const f = state.form, L = LISTAS[f.aba];
+  $('aba').innerHTML = segHTML(ABAS, f.aba);
+  $('cats').innerHTML = L.cats.map(c => `<button type="button" data-v="${esc(c)}" aria-pressed="${c === f.cat}">${esc(c)}</button>`).join('');
+  $('pags').innerHTML = L.pags.map(p => `<button type="button" data-v="${esc(p)}" aria-pressed="${p === f.pag}" style="--c:${esc(corPag(p))};--fg:${fgPag(p)}"><i style="background:${esc(corPag(p))}"></i>${esc(p)}</button>`).join('');
+  $('quem').innerHTML = segHTML(QUEM, f.quem);
+  if ($('valor').value !== f.valor) $('valor').value = f.valor;
+  if ($('data').value !== f.data) $('data').value = f.data;
+  if ($('nota').value !== f.nota) $('nota').value = f.nota;
+  const ed = state.edit && rows.get(state.edit);
+  $('ftitle').textContent = ed ? 'Editando lançamento de ' + ed.data.slice(8) + '/' + ed.data.slice(5, 7) : 'Novo lançamento';
+  $('salvar').textContent = ed ? 'Salvar alteração' : (num(f.valor) > 0 ? 'Lançar ' + brl.format(num(f.valor)) : 'Lançar');
+  $('cancelar').hidden = !ed;
+  $('excluir').hidden = !ed;
+  $('excluir').textContent = confirmDel ? 'Toque de novo para excluir' : 'Excluir';
+  $('ro').hidden = canWrite;
+  for (const b of $('formcard').querySelectorAll('button,input')) b.disabled = !canWrite;
+}
+function doMes() { return [...rows.values()].filter(r => r.mes === state.mes); }
+function renderTopo() {
+  $('mes').textContent = nomeMes(state.mes);
+  const gastos = doMes().filter(ehGasto);
+  const por = { Alex: 0, Mari: 0, 'Os dois': 0 };
+  let t = 0;
+  for (const r of gastos) { const v = Number(r.valor) || 0; t += v; if (r.quem in por) por[r.quem] += v; }
+  $('tot').textContent = brl.format(t);
+  $('sum').innerHTML = QUEM.map(q => `<div><span>${esc(q)}</span><b>${esc(num2.format(por[q]))}</b></div>`).join('');
+  $('me').textContent = me ? 'Você: ' + me : 'Conta';
+}
+function renderLista() {
+  $('filtro').innerHTML = segHTML(['Todos', ...ABAS], state.filtro);
+  let list = doMes();
+  if (state.filtro !== 'Todos') list = list.filter(r => r.aba === state.filtro);
+  list.sort((a, b) => b.data.localeCompare(a.data) || (b.criado || 0) - (a.criado || 0));
+  $('cnt').textContent = list.length ? list.length + (list.length === 1 ? ' lançamento' : ' lançamentos') : '';
+  $('vazio').hidden = !(loaded && list.length === 0);
+  $('lista').innerHTML = list.map(r => {
+    const d = new Date(Number(r.data.slice(0, 4)), Number(r.data.slice(5, 7)) - 1, Number(r.data.slice(8, 10)));
+    const tit = r.categoria || r.pagamento;
+    const sub = [r.nota, r.aba === 'Casal' ? 'lista do casal' : 'lista ' + (r.aba === 'Alex' ? 'do Alex' : 'da Mari'), r.quem].filter(Boolean).join(' · ');
+    const mais = r.pagamento === 'Entrada' || r.pagamento === 'Resgatar';
+    return `<li><button type="button" data-id="${esc(r.id)}"><span class="dia"><b>${esc(r.data.slice(8))}</b><span>${SEM[d.getDay()]}</span></span>` +
+      `<span class="mid"><b>${esc(tit)}</b><span>${esc(sub)}</span></span>` +
+      `<span class="val"><b class="${mais ? 'mais' : ''}">${mais ? '+ ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b>` +
+      `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span></button></li>`;
+  }).join('');
+}
+const zero = x => Math.abs(x) < 0.005 ? 0 : x;
+function pctAlex(cat) { const c = divisao.categorias || {}; const v = c[cat]; return typeof v === 'number' ? v : (typeof divisao.padrao === 'number' ? divisao.padrao : 0.5); }
+function calcFaturas(mes) {
+  const res = {};
+  for (const c of CARTOES) res[c] = { Alex: 0, Mari: 0, compras: 0, pagos: 0, itens: [] };
+  for (const r of rows.values()) {
+    if (r.mes !== mes) continue;
+    const pag = String(r.pagamento || '');
+    let c = null, s = 0;
+    if (CARTOES.includes(pag)) { c = pag; s = 1; }
+    else if (pag.startsWith('Pagar ') && CARTOES.includes(pag.slice(6))) { c = pag.slice(6); s = -1; }
+    if (!c) continue;
+    const v = Number(r.valor) || 0, q = r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
+    const pa = q === 'Alex' ? 1 : q === 'Os dois' ? pctAlex(r.categoria) : 0;
+    const pm = q === 'Mari' ? 1 : q === 'Os dois' ? 1 - pctAlex(r.categoria) : 0;
+    res[c].Alex += v * s * pa; res[c].Mari += v * s * pm;
+    if (s > 0) res[c].compras += v; else res[c].pagos += v;
+    res[c].itens.push({ r, s });
+  }
+  return res;
+}
+function renderFaturas() {
+  const f = calcFaturas(state.mes), mesNome = nomeMes(state.mes);
+  $('ftot').textContent = 'Faturas de ' + mesNome.split(' ')[0].toLowerCase();
+  const tot = { Alex: 0, Mari: 0 };
+  for (const c of CARTOES) { tot.Alex += f[c].Alex; tot.Mari += f[c].Mari; }
+  $('fpess').innerHTML = ['Alex', 'Mari'].map(p => `<div class="${p === me ? 'eu' : ''}"><span>${esc(p)}${p === me ? ' (você)' : ''}</span><b>${esc(brl.format(zero(tot[p])))}</b></div>`).join('');
+  $('fcards').innerHTML = CARTOES.map(c => {
+    const x = f[c], total = zero(x.Alex + x.Mari);
+    const itens = x.itens.slice().sort((a, b) => a.r.data.localeCompare(b.r.data) || (a.r.criado || 0) - (b.r.criado || 0));
+    const lis = itens.map(({ r, s }) => `<li><span>${esc(r.data.slice(8))}/${esc(r.data.slice(5, 7))}</span><span>${esc(r.nota || r.categoria || r.pagamento)} · ${esc(r.quem || '')}</span><b>${s < 0 ? '− ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b></li>`).join('');
+    return `<article class="cc" style="--g:${esc(gradCartao(c))}"><header><h3>${esc(c)}</h3><span class="big">${esc(brl.format(total))}</span></header>` +
+      `<span class="sub">Compras ${esc(brl.format(x.compras))} · Pagamentos ${esc(brl.format(x.pagos))}</span>` +
+      `<div class="sp"><div><span>Alex</span><b>${esc(brl.format(zero(x.Alex)))}</b></div><div><span>Mari</span><b>${esc(brl.format(zero(x.Mari)))}</b></div></div>` +
+      (itens.length ? `<details><summary>Ver lançamentos (${itens.length})</summary><ul>${lis}</ul></details>` : `<span class="sub">Nada lançado neste cartão no mês.</span>`) + `</article>`;
+  }).join('');
+}
+
+/* ---------- orçamento ---------- */
+const ordem = g => ORC_CATS[g] || [];
+const slug = t => String(t).normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '');
+const orcRef = (escopo, g, cat) => doc(fs, 'orcamentos', [escopo, slug(g), slug(cat)].join('-'));
+function rebuildOrc() {
+  orc.padrao = {}; orc.meses = {};
+  for (const d of orcDocs.values()) {
+    if (!d || typeof d.valor !== 'number' || !(d.g in ORC_CATS) || typeof d.cat !== 'string') continue;
+    const alvo = d.escopo === 'padrao' ? orc.padrao : /^\d{4}-\d{2}$/.test(d.escopo || '') ? (orc.meses[d.escopo] = orc.meses[d.escopo] || {}) : null;
+    if (alvo) (alvo[d.g] = alvo[d.g] || {})[d.cat] = d.valor;
+  }
+}
+const valPadrao = (g, cat) => { const p = orc.padrao[g] && orc.padrao[g][cat]; return typeof p === 'number' ? p : 0; };
+function orcEf(g, cat) {
+  const m = orc.meses[state.mes] && orc.meses[state.mes][g];
+  if (m && typeof m[cat] === 'number') return { v: m[cat], mes: true };
+  return { v: valPadrao(g, cat), mes: false };
+}
+const share = (P, cat) => P === 'Alex' ? pctAlex(cat) : 1 - pctAlex(cat);
+function calcGastos(mes) {
+  const list = [...rows.values()].filter(r => r.mes === mes);
+  const casalCats = ordem('casal').filter(c => c !== 'Outros Casal');
+  const sg = r => r.pagamento === 'Resgatar' ? -1 : 1, val = r => Number(r.valor) || 0, q = r => r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
+  const G = { casal: {}, Alex: {}, Mari: {} };
+  for (const cat of casalCats) {
+    let all = 0, dois = 0; const meu = { Alex: 0, Mari: 0 };
+    for (const r of list) if (r.categoria === cat) { const x = sg(r) * val(r); all += x; const w = q(r); if (w === 'Os dois') dois += x; else if (w in meu) meu[w] += x; }
+    G.casal[cat] = all; G.Alex[cat] = meu.Alex + share('Alex', cat) * dois; G.Mari[cat] = meu.Mari + share('Mari', cat) * dois;
+  }
+  { let tot = 0, dois = 0; const meu = { Alex: 0, Mari: 0 };
+    for (const r of list) if (r.aba === 'Casal' && !String(r.pagamento).startsWith('Pagar') && !casalCats.includes(r.categoria)) { const x = val(r); tot += x; const w = q(r); if (w === 'Os dois') dois += x; else if (w in meu) meu[w] += x; }
+    G.casal['Outros Casal'] = tot; G.Alex['Outros Casal'] = meu.Alex + share('Alex', 'Outros Casal') * dois; G.Mari['Outros Casal'] = meu.Mari + share('Mari', 'Outros Casal') * dois; }
+  for (const P of ['Alex', 'Mari']) {
+    const O = P === 'Alex' ? 'Mari' : 'Alex', dele = r => (r.aba === P && q(r) !== O) || (r.aba === O && q(r) === P);
+    const ind = ordem(P).filter(c => c !== 'Outros Individual');
+    for (const cat of ind) { let x = 0; for (const r of list) if (r.categoria === cat && dele(r)) x += sg(r) * val(r); G[P][cat] = x; }
+    if (ordem(P).includes('Outros Individual')) {
+      const excl = new Set([...ind, ...casalCats]); let x = 0;
+      for (const r of list) { const pg = String(r.pagamento); if (pg === 'Entrada' || pg === 'Acerto' || pg.startsWith('Pagar')) continue; if (dele(r) && !excl.has(r.categoria)) x += val(r); }
+      G[P]['Outros Individual'] = x;
+    }
+  }
+  return G;
+}
+function linhaOrc(g, cat, o, gasto, editavel) {
+  const passou = gasto > o.v + 0.004, pct = o.v > 0 ? Math.min(100, gasto / o.v * 100) : (gasto > 0 ? 100 : 0);
+  const cls = passou ? 'passou' : pct >= 85 ? 'alto' : '';
+  return `<li><button type="button" data-g="${esc(g)}" data-cat="${esc(cat)}" data-ed="${editavel ? 1 : 0}">` +
+    `<span class="l1"><b>${esc(cat)}${o.mes ? '<span class="mes">só este mês</span>' : ''}</b></span>` +
+    `<span class="barra"><i class="${cls}" style="width:${pct.toFixed(1)}%"></i></span>` +
+    `<span class="l2">Gasto <b class="${passou ? 'neg' : ''}">${esc(brl.format(zero(gasto)))}</b> de ${esc(brl.format(o.v))}</span></button></li>`;
+}
+let gid = 0;
+const grupo = (titulo, corpo) => { const id = 'gt' + (++gid); return `<section class="card" aria-labelledby="${id}"><h3 class="gtit" id="${id}">${esc(titulo)}</h3>${corpo}</section>`; };
+function renderOrcamento() {
+  const V = state.ovisao || me || 'Casal';
+  $('otit').textContent = 'Orçamento de ' + nomeMes(state.mes).split(' ')[0].toLowerCase();
+  $('ovisao').innerHTML = segHTML(ABAS, V);
+  if (!orcLoaded) { $('otot').textContent = '–'; $('osub').textContent = 'Carregando…'; $('ogrupos').innerHTML = '<section class="card"><p class="vazio">Carregando orçamento…</p></section>'; return; }
+  const G = calcGastos(state.mes);
+  let tO = 0, tG = 0, html = '';
+  if (V === 'Casal') {
+    const lis = ordem('casal').map(cat => { const o = orcEf('casal', cat), g = G.casal[cat] || 0; tO += o.v; tG += g; return linhaOrc('casal', cat, o, g, true); }).join('');
+    html = grupo('Despesas do casal', `<ul class="orc">${lis}</ul>`);
+  } else {
+    const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; return linhaOrc('casal', cat, o, g, false); }).join('');
+    const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; return linhaOrc(V, cat, o, g, true); }).join('');
+    html = grupo('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), `<ul class="orc">${lisC}</ul>`) +
+      grupo('Individual', lisI ? `<ul class="orc">${lisI}</ul>` : '<p class="nota">Nenhuma categoria individual ainda.</p>');
+  }
+  $('ogrupos').innerHTML = html;
+  const sobra = zero(tO - tG);
+  $('olbl').textContent = sobra < 0 ? 'Passou do orçamento' : 'Posso gastar';
+  $('otot').textContent = brl.format(Math.abs(sobra)); $('otot').className = sobra < 0 ? 'neg' : '';
+  $('osub').textContent = 'Gasto ' + brl.format(zero(tG)) + ' de ' + brl.format(tO);
+  const pct = tO > 0 ? Math.min(100, tG / tO * 100) : 0;
+  $('obar').style.width = pct.toFixed(1) + '%'; $('obar').className = tG > tO + 0.004 ? 'passou' : pct >= 85 ? 'alto' : '';
+}
+$('ovisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.ovisao = b.dataset.v; renderOrcamento(); });
+const oed = { g: null, cat: null, esc: 'mes', btn: null };
+function fecharOed() { $('oed').hidden = true; if (oed.btn && oed.btn.isConnected) oed.btn.focus(); else { const b = $('ogrupos').querySelector(`button[data-g="${CSS.escape(oed.g || '')}"][data-cat="${CSS.escape(oed.cat || '')}"]`); if (b) b.focus(); } }
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  if (!$('oed').hidden) fecharOed();
+  else if (!$('conta').hidden) $('conta').hidden = true;
+});
+$('ogrupos').addEventListener('click', e => {
+  const b = e.target.closest('button[data-cat]'); if (!b) return;
+  if (b.dataset.ed !== '1') { toast('A parte de cada um sai do total do casal. Mude na visão Casal.'); return; }
+  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+  oed.g = b.dataset.g; oed.cat = b.dataset.cat;
+  const o = orcEf(oed.g, oed.cat); oed.esc = 'mes';
+  $('oedt').textContent = oed.cat + (oed.g === 'casal' ? ' (total do casal)' : ' · ' + oed.g);
+  const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
+  $('oedp').textContent = o.mes ? 'Em ' + mesNome + ' vale ' + brl.format(o.v) + ' só neste mês. O padrão dos outros meses é ' + brl.format(valPadrao(oed.g, oed.cat)) + '.' : 'Vale ' + brl.format(o.v) + ' em todos os meses (padrão).';
+  oed.btn = b;
+  $('oval').value = String(o.v).replace('.', ',');
+  $('opadrao').hidden = !o.mes; $('oerr').hidden = true;
+  renderOesc(); $('oed').hidden = false; $('oval').focus(); $('oval').select();
+});
+function renderOesc() {
+  const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
+  $('oesc').innerHTML = `<button type="button" data-v="mes" aria-pressed="${oed.esc === 'mes'}">Só em ${esc(mesNome)}</button><button type="button" data-v="todos" aria-pressed="${oed.esc === 'todos'}">Todos os meses</button>`;
+}
+$('oesc').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; oed.esc = b.dataset.v; renderOesc(); });
+$('ocancel').addEventListener('click', fecharOed);
+$('oed').addEventListener('click', e => { if (e.target === $('oed')) fecharOed(); });
+$('oval').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvarOrc(); } });
+$('osalvar').addEventListener('click', salvarOrc);
+$('opadrao').addEventListener('click', () => {
+  grava(deleteDoc(orcRef(state.mes, oed.g, oed.cat)));
+  toast(oed.cat + ' voltou ao padrão'); fecharOed();
+});
+function salvarOrc() {
+  const v = num($('oval').value);
+  if (!(v >= 0)) { $('oerr').textContent = 'Digite um valor.'; $('oerr').hidden = false; return; }
+  const val = Math.round(v * 100) / 100;
+  const base = { g: oed.g, cat: oed.cat, valor: val, por: me || '', atualizado: new Date().toISOString() };
+  if (oed.esc === 'todos') {
+    grava(setDoc(orcRef('padrao', oed.g, oed.cat), { escopo: 'padrao', ...base }));
+    if (orcEf(oed.g, oed.cat).mes) grava(deleteDoc(orcRef(state.mes, oed.g, oed.cat)));
+    toast(oed.cat + ': ' + brl.format(val) + ' em todos os meses');
+  } else {
+    grava(setDoc(orcRef(state.mes, oed.g, oed.cat), { escopo: state.mes, ...base }));
+    toast(oed.cat + ': ' + brl.format(val) + ' só em ' + nomeMes(state.mes).split(' ')[0].toLowerCase());
+  }
+  fecharOed();
+}
+
+/* ---------- views ---------- */
+function renderView() {
+  const v = location.hash === '#faturas' ? 'faturas' : location.hash === '#orcamento' ? 'orcamento' : 'lancar';
+  for (const k of ['lancar', 'faturas', 'orcamento']) { $('v-' + k).hidden = v !== k; $('t-' + k).setAttribute('aria-current', v === k ? 'page' : 'false'); }
+  if (v === 'faturas') renderFaturas();
+  if (v === 'orcamento') renderOrcamento();
+}
+addEventListener('hashchange', renderView);
+function renderAll() { renderTopo(); renderForm(); renderLista(); renderFaturas(); renderOrcamento(); renderView(); }
+function status(t) { $('status').textContent = t; }
+function atualizaStatus() {
+  let t = '';
+  if (acessoNegado) t = 'Este e-mail não tem acesso aos dados. Fale com o Alex.';
+  else if (!navigator.onLine) t = 'Sem internet. O que você lançar fica guardado neste aparelho e sobe quando a conexão voltar.';
+  else if (pendente) t = 'Enviando alterações…';
+  else if (!loaded) t = 'Carregando lançamentos…';
+  status(t);
+  $('csync').textContent = pendente ? (navigator.onLine ? 'Enviando alterações…' : 'Há alterações guardadas neste aparelho esperando a internet.') : 'Tudo sincronizado.';
+}
+addEventListener('online', atualizaStatus);
+addEventListener('offline', atualizaStatus);
+let toastT = 0;
+function toast(t) { $('toast').textContent = t; clearTimeout(toastT); toastT = setTimeout(() => { $('toast').textContent = ''; }, 3200); }
+function erro(t) { $('ferr').textContent = t; $('ferr').hidden = !t; }
+function grava(p) {
+  p.catch(e => {
+    console.error(e);
+    if (e && e.code === 'permission-denied') { acessoNegado = true; canWrite = false; renderForm(); atualizaStatus(); }
+    toast('Não deu para salvar' + (e && e.code ? ' (' + e.code + ')' : '') + '.');
+  });
+}
+
+/* ---------- form events ---------- */
+$('aba').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const f = state.form, aba = b.dataset.v, L = LISTAS[aba];
+  f.aba = aba;
+  if (!L.cats.includes(f.cat)) f.cat = '';
+  if (!L.pags.includes(f.pag)) f.pag = '';
+  if (!state.edit) f.quem = L.quem;
+  renderForm();
+});
+$('cats').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.form.cat = state.form.cat === b.dataset.v ? '' : b.dataset.v; renderForm(); });
+$('pags').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.form.pag = b.dataset.v; erro(''); renderForm(); });
+$('quem').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.form.quem = b.dataset.v; renderForm(); });
+$('valor').addEventListener('input', e => { state.form.valor = e.target.value; erro(''); $('salvar').textContent = state.edit ? 'Salvar alteração' : (num(state.form.valor) > 0 ? 'Lançar ' + brl.format(num(state.form.valor)) : 'Lançar'); });
+$('valor').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvar(); } });
+$('data').addEventListener('input', e => { state.form.data = e.target.value; });
+$('nota').addEventListener('input', e => { state.form.nota = e.target.value; });
+$('salvar').addEventListener('click', salvar);
+$('cancelar').addEventListener('click', () => { state.edit = null; confirmDel = false; state.form = novoForm(state.form.aba); erro(''); renderForm(); });
+$('excluir').addEventListener('click', excluir);
+
+function salvar() {
+  if (!canWrite) return;
+  const f = state.form, v = num(f.valor);
+  if (!(v > 0)) { erro('Digite o valor.'); $('valor').focus(); return; }
+  if (!f.pag) { erro('Escolha a forma de pagamento.'); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.data)) { erro('Escolha a data.'); return; }
+  const dados = { aba: f.aba, data: f.data, mes: f.data.slice(0, 7), pagamento: f.pag, categoria: f.cat, valor: Math.round(v * 100) / 100,
+    quem: f.quem, nota: f.nota.trim(), pessoa: me || '', atualizado: Date.now() };
+  const offline = navigator.onLine ? '' : ' (sobe quando a internet voltar)';
+  erro('');
+  if (state.edit) {
+    const old = rows.get(state.edit) || {};
+    const { id, ...resto } = old;
+    grava(setDoc(doc(fs, 'lancamentos', state.edit), { ...resto, ...dados }));
+    toast('Alteração salva' + offline);
+    state.edit = null;
+  } else {
+    dados.criado = Date.now();
+    grava(setDoc(doc(collection(fs, 'lancamentos')), dados));
+    toast('Lançado ' + brl.format(dados.valor) + (dados.mes !== state.mes ? ' em ' + nomeMes(dados.mes).toLowerCase() : '') + offline);
+  }
+  const keep = { aba: f.aba, pag: f.pag, data: f.data };
+  state.form = novoForm(keep.aba); state.form.pag = keep.pag; state.form.data = keep.data;
+  confirmDel = false; renderForm();
+}
+function excluir() {
+  if (!state.edit || !canWrite) return;
+  if (!confirmDel) { confirmDel = true; renderForm(); return; }
+  grava(deleteDoc(doc(fs, 'lancamentos', state.edit)));
+  toast('Lançamento excluído'); state.edit = null; state.form = novoForm(state.form.aba);
+  confirmDel = false; renderForm();
+}
+
+/* ---------- list / month ---------- */
+$('lista').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const r = rows.get(b.dataset.id); if (!r) return;
+  state.edit = r.id; confirmDel = false;
+  state.form = { aba: LISTAS[r.aba] ? r.aba : 'Casal', valor: String(r.valor).replace('.', ','), cat: r.categoria || '', pag: r.pagamento || '', quem: r.quem || 'Os dois', data: r.data, nota: r.nota || '' };
+  erro(''); renderForm();
+  $('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
+});
+$('filtro').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.filtro = b.dataset.v; renderLista(); });
+$('prev').addEventListener('click', () => { state.mes = somaMes(state.mes, -1); renderTopo(); renderLista(); renderFaturas(); renderOrcamento(); });
+$('next').addEventListener('click', () => { state.mes = somaMes(state.mes, 1); renderTopo(); renderLista(); renderFaturas(); renderOrcamento(); });
+
+/* ---------- who am I ---------- */
+const chaveMe = () => 'fc-me:' + ((auth.currentUser && auth.currentUser.email) || '').toLowerCase();
+function defineMe() {
+  let m = null;
+  try { m = localStorage.getItem(chaveMe()); } catch (_) {}
+  if (!LISTAS[m] || m === 'Casal') m = PESSOAS[((auth.currentUser && auth.currentUser.email) || '').toLowerCase()] || null;
+  if (!LISTAS[m] || m === 'Casal') m = null;
+  const mudou = m !== me;
+  me = m;
+  if (mudou && !state.edit && !num(state.form.valor)) state.form = novoForm(me);
+  renderAll();
+  if (!me && pessoasCarregadas && auth.currentUser) $('pick').hidden = false;
+}
+$('me').addEventListener('click', () => {
+  $('cemail').textContent = auth.currentUser ? 'Entrou como ' + auth.currentUser.email : '';
+  atualizaStatus();
+  $('conta').hidden = false;
+});
+$('cfechar').addEventListener('click', () => { $('conta').hidden = true; });
+$('conta').addEventListener('click', e => { if (e.target === $('conta')) $('conta').hidden = true; });
+$('ctroca').addEventListener('click', () => { $('conta').hidden = true; $('pick').hidden = false; });
+$('csair').addEventListener('click', async () => {
+  $('conta').hidden = true;
+  pararDados();
+  try { await signOut(auth); } catch (_) {}
+});
+$('pick').addEventListener('click', e => {
+  const b = e.target.closest('button[data-me]');
+  if (!b) { if (e.target === $('pick') && me) $('pick').hidden = true; return; }
+  try { localStorage.setItem(chaveMe(), b.dataset.me); } catch (_) {}
+  $('pick').hidden = true;
+  defineMe();
+});
+
+/* ---------- Excel ---------- */
+let xlsxP = null;
+function carregaXLSX() {
+  return xlsxP || (xlsxP = new Promise((ok, no) => {
+    const s = document.createElement('script');
+    s.src = './xlsx.mini.min.js';
+    s.onload = () => ok(window.XLSX); s.onerror = () => { xlsxP = null; no(new Error('xlsx')); };
+    document.head.appendChild(s);
+  }));
+}
+const serial = d => (Date.UTC(+d.slice(0, 4), +d.slice(5, 7) - 1, +d.slice(8, 10)) - Date.UTC(1899, 11, 30)) / 86400000;
+function baixar(blob, nome) {
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob); a.download = nome;
+  document.body.appendChild(a); a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 2000);
+  toast('Arquivo pronto');
+}
+async function exportar(soMes) {
+  let X;
+  try { X = await carregaXLSX(); } catch (_) { toast('Não consegui preparar o Excel. Tente de novo.'); return; }
+  const wb = X.utils.book_new();
+  for (const aba of ABAS) {
+    const list = [...rows.values()].filter(r => r.aba === aba && (!soMes || r.mes === state.mes))
+      .sort((a, b) => a.data.localeCompare(b.data) || (a.criado || 0) - (b.criado || 0));
+    const ws = X.utils.aoa_to_sheet([['Data', 'Pagamento', 'Categoria', 'Valor', 'Quem', 'Anotação'],
+      ...list.map(r => [serial(r.data), r.pagamento, r.categoria || '', Number(r.valor) || 0, r.quem || '', r.nota || ''])]);
+    list.forEach((r, i) => { ws['A' + (i + 2)].z = 'dd/mm/yy'; ws['D' + (i + 2)].z = '"R$" #,##0.00'; });
+    ws['!cols'] = [{ wch: 10 }, { wch: 18 }, { wch: 22 }, { wch: 12 }, { wch: 9 }, { wch: 34 }];
+    X.utils.book_append_sheet(wb, ws, aba);
+  }
+  const buf = X.write(wb, { bookType: 'xlsx', type: 'array' });
+  const nome = soMes ? 'Lançamentos ' + nomeMes(state.mes).toLowerCase() + '.xlsx' : 'Lançamentos completos.xlsx';
+  const tipo = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
+  const blob = new Blob([buf], { type: tipo });
+  const toque = matchMedia('(pointer: coarse)').matches;
+  let file = null;
+  try { file = new File([blob], nome, { type: tipo }); } catch (_) {}
+  if (toque && file && navigator.canShare && navigator.canShare({ files: [file] })) {
+    try { await navigator.share({ files: [file], title: nome }); }
+    catch (e) { if (!e || e.name !== 'AbortError') baixar(blob, nome); }
+  } else baixar(blob, nome);
+}
+$('xmes').addEventListener('click', () => exportar(true));
+$('xtudo').addEventListener('click', () => exportar(false));
+
+/* ---------- data ---------- */
+function erroDados(e) {
+  if (e && e.code === 'permission-denied') { acessoNegado = true; canWrite = false; renderForm(); }
+  else status('Os dados não puderam ser carregados' + (e && e.code ? ' (' + e.code + ')' : '') + '.');
+  atualizaStatus();
+}
+function pararDados() {
+  for (const u of unsubs) { try { u(); } catch (_) {} }
+  unsubs = [];
+  rows.clear(); orcDocs.clear(); rebuildOrc();
+  loaded = false; orcLoaded = false; pendente = false; acessoNegado = false; canWrite = true; me = null; pessoasCarregadas = false;
+}
+function conectar() {
+  pararDados();
+  const timer = setTimeout(() => { if (!loaded) status(rows.size ? 'Mostrando o que está guardado neste aparelho.' : 'Não consegui carregar ainda. Confira a internet.'); }, 10000);
+  unsubs.push(onSnapshot(collection(fs, 'lancamentos'), { includeMetadataChanges: true }, snap => {
+    for (const ch of snap.docChanges()) {
+      if (ch.type === 'removed') rows.delete(ch.doc.id);
+      else rows.set(ch.doc.id, { ...ch.doc.data(), id: ch.doc.id });
+    }
+    pendente = snap.metadata.hasPendingWrites;
+    if (!snap.metadata.fromCache || !navigator.onLine) { loaded = true; clearTimeout(timer); }
+    if (state.edit && !rows.has(state.edit)) { state.edit = null; renderForm(); }
+    atualizaStatus();
+    renderTopo(); renderLista(); renderFaturas(); renderOrcamento();
+  }, e => { clearTimeout(timer); loaded = true; erroDados(e); renderLista(); }));
+  unsubs.push(onSnapshot(doc(fs, 'config', 'divisao'), s => {
+    const d = s.exists() ? s.data() : null;
+    divisao = d && typeof d === 'object' ? { padrao: typeof d.padrao === 'number' ? d.padrao : 0.5, categorias: d.categorias || {} } : { padrao: 0.5, categorias: {} };
+    renderFaturas(); renderOrcamento();
+  }, erroDados));
+  unsubs.push(onSnapshot(doc(fs, 'config', 'listas'), s => {
+    const d = s.exists() ? s.data() : null;
+    if (d && d.listas) {
+      for (const a of ABAS) if (d.listas[a]) LISTAS[a] = { quem: d.listas[a].quem || QUEM_PADRAO[a], cats: d.listas[a].cats || [], pags: d.listas[a].pags || [] };
+      CARTOES = Array.isArray(d.cartoes) ? d.cartoes : [];
+      COR = d.cores || {}; GRAD = d.gradientes || {};
+      ORC_CATS = { casal: [], Alex: [], Mari: [], ...(d.orcCats || {}) };
+      rebuildOrc();
+    }
+    renderAll();
+  }, erroDados));
+  unsubs.push(onSnapshot(doc(fs, 'config', 'pessoas'), s => {
+    const d = s.exists() ? s.data() : null;
+    PESSOAS = {};
+    if (d && d.porEmail) for (const [k, v] of Object.entries(d.porEmail)) PESSOAS[k.toLowerCase()] = v;
+    if (!s.metadata.fromCache || s.exists()) pessoasCarregadas = true;
+    defineMe();
+  }, erroDados));
+  unsubs.push(onSnapshot(collection(fs, 'orcamentos'), snap => {
+    for (const ch of snap.docChanges()) { if (ch.type === 'removed') orcDocs.delete(ch.doc.id); else orcDocs.set(ch.doc.id, ch.doc.data()); }
+    rebuildOrc(); orcLoaded = true; renderOrcamento();
+  }, e => { orcLoaded = true; renderOrcamento(); erroDados(e); }));
+  defineMe();
+  atualizaStatus();
+}
+
+/* importar backup (usado uma vez para trazer os dados do app antigo) */
+window.__importar = async (bk) => {
+  if (typeof bk === 'string') bk = JSON.parse(bk);
+  const ops = [];
+  for (const [id, d] of Object.entries(bk.lancamentos || {})) ops.push([doc(fs, 'lancamentos', id), d]);
+  for (const [id, d] of Object.entries(bk.orcamentos || {})) ops.push([doc(fs, 'orcamentos', id), d]);
+  for (const [id, d] of Object.entries(bk.config || {})) ops.push([doc(fs, 'config', id), d]);
+  for (let i = 0; i < ops.length; i += 400) {
+    const b = writeBatch(fs);
+    for (const [r, d] of ops.slice(i, i + 400)) b.set(r, d);
+    await b.commit();
+  }
+  return ops.length;
+};
+
+/* ---------- login ---------- */
+let modo = 'entrar';
+const lMsg = (id, t) => { $(id).textContent = t || ''; $(id).hidden = !t; };
+function msgAuth(e) {
+  const c = (e && e.code) || '';
+  if (['auth/invalid-credential', 'auth/wrong-password', 'auth/user-not-found', 'auth/invalid-login-credentials'].includes(c)) return 'E-mail ou senha incorretos. Se é o seu primeiro acesso, toque em "Primeiro acesso? Criar minha senha".';
+  if (c === 'auth/email-already-in-use') return 'Esse e-mail já tem senha. Use Entrar, ou "Esqueci a senha".';
+  if (c === 'auth/weak-password' || c === 'auth/password-does-not-meet-requirements') return 'A senha precisa ter pelo menos 6 caracteres.';
+  if (c === 'auth/invalid-email' || c === 'auth/missing-email') return 'Confira o e-mail.';
+  if (c === 'auth/missing-password') return 'Digite a senha.';
+  if (c === 'auth/network-request-failed') return 'Sem internet. Para entrar, o celular precisa estar conectado.';
+  if (c === 'auth/too-many-requests') return 'Muitas tentativas. Espere alguns minutos e tente de novo.';
+  return 'Não deu certo' + (c ? ' (' + c.replace('auth/', '') + ')' : '') + '. Tente de novo.';
+}
+function renderModo() {
+  const criar = modo === 'criar';
+  $('lsub').textContent = criar ? 'Primeiro acesso: use o seu e-mail e crie uma senha com pelo menos 6 caracteres.' : 'Entre com o seu e-mail e senha.';
+  $('lbtn').textContent = criar ? 'Criar senha' : 'Entrar';
+  $('lsenha').autocomplete = criar ? 'new-password' : 'current-password';
+  $('lmodo').textContent = criar ? 'Já tenho senha: entrar' : 'Primeiro acesso? Criar minha senha';
+  $('lesq').hidden = criar;
+  lMsg('lerr'); lMsg('lok');
+}
+$('lmodo').addEventListener('click', () => { modo = modo === 'criar' ? 'entrar' : 'criar'; renderModo(); });
+$('lform').addEventListener('submit', async e => {
+  e.preventDefault();
+  const email = $('lemail').value.trim(), senha = $('lsenha').value;
+  lMsg('lerr'); lMsg('lok');
+  if (!email) return lMsg('lerr', 'Digite o seu e-mail.');
+  if (!senha) return lMsg('lerr', 'Digite a senha.');
+  $('lbtn').disabled = true;
+  try {
+    if (modo === 'criar') {
+      const cred = await createUserWithEmailAndPassword(auth, email, senha);
+      try { await sendEmailVerification(cred.user); } catch (_) {}
+    } else {
+      await signInWithEmailAndPassword(auth, email, senha);
+    }
+    $('lsenha').value = '';
+  } catch (err) { lMsg('lerr', msgAuth(err)); }
+  finally { $('lbtn').disabled = false; }
+});
+$('lesq').addEventListener('click', async () => {
+  const email = $('lemail').value.trim();
+  lMsg('lerr'); lMsg('lok');
+  if (!email) return lMsg('lerr', 'Digite o seu e-mail acima e toque de novo em "Esqueci a senha".');
+  try { await sendPasswordResetEmail(auth, email); lMsg('lok', 'Se esse e-mail tiver conta, chegou um link para criar uma senha nova. Olhe também no spam.'); }
+  catch (err) { lMsg('lerr', msgAuth(err)); }
+});
+$('vjafiz').addEventListener('click', async () => {
+  const u = auth.currentUser; if (!u) return;
+  lMsg('verr'); lMsg('vok');
+  $('vjafiz').disabled = true;
+  try {
+    await reload(u);
+    if (!u.emailVerified) { lMsg('verr', 'Ainda não aparece como confirmado. Toque no link do e-mail e tente de novo.'); return; }
+    await getIdToken(u, true);
+    $('verif').hidden = true;
+    conectar();
+  } catch (err) { lMsg('verr', msgAuth(err)); }
+  finally { $('vjafiz').disabled = false; }
+});
+$('vreenv').addEventListener('click', async () => {
+  const u = auth.currentUser; if (!u) return;
+  lMsg('verr'); lMsg('vok');
+  try { await sendEmailVerification(u); lMsg('vok', 'Mandei de novo. Olhe também no spam.'); }
+  catch (err) { lMsg('verr', msgAuth(err)); }
+});
+$('vsair').addEventListener('click', async () => { try { await signOut(auth); } catch (_) {} });
+
+onAuthStateChanged(auth, async user => {
+  if (!user) {
+    pararDados(); renderAll();
+    $('verif').hidden = true; $('conta').hidden = true; $('pick').hidden = true;
+    modo = 'entrar'; renderModo(); $('login').hidden = false;
+    return;
+  }
+  $('login').hidden = true;
+  if (!user.emailVerified && navigator.onLine) {
+    try { await reload(user); if (user.emailVerified) await getIdToken(user, true); } catch (_) {}
+  }
+  if (!user.emailVerified) {
+    pararDados(); renderAll();
+    $('vemail').textContent = user.email || '';
+    lMsg('verr'); lMsg('vok');
+    $('verif').hidden = false;
+    return;
+  }
+  $('verif').hidden = true;
+  conectar();
+});
+
+/* ---------- boot ---------- */
+state.form = novoForm();
+renderAll();
+if ('serviceWorker' in navigator) addEventListener('load', () => { navigator.serviceWorker.register('./sw.js').catch(() => {}); });

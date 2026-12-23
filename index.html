@@ -1,0 +1,310 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Finanças do casal</title>
+<meta name="theme-color" content="#002060">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Finanças">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="apple-touch-icon" href="./apple-touch-icon.png">
+<link rel="icon" href="./favicon.png" type="image/png">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f3f5f9,#0a0f1e);--card:light-dark(#ffffff,#131a2c);--ink:light-dark(#14161a,#e9ecf4);--mut:light-dark(#5d6577,#9aa3b8);--line:light-dark(#dde2ec,#28324c);--navy:#002060;--soft:light-dark(#eef2fa,#1b2440)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.45 Arial,Helvetica,sans-serif;overflow-x:clip}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer}
+:focus-visible{outline:3px solid #4d8dff;outline-offset:2px}
+h1,h2{margin:0;line-height:1.1}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--navy);color:#fff;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 20px max(16px,env(safe-area-inset-left,0px))}
+.in{max-width:720px;margin:0 auto}
+.bar{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.brand{font-weight:700;font-size:15px;letter-spacing:.01em;opacity:.9}
+.tools{display:flex;align-items:center;gap:8px}
+.me{background:rgba(255,255,255,.15);border:0;border-radius:999px;padding:0 14px;min-height:40px;color:#fff;font-size:15px}
+.month{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:16px}
+.month button{flex:none;width:44px;height:44px;border-radius:50%;border:0;background:rgba(255,255,255,.15);color:#fff;font-size:24px;line-height:1}
+.month h1{font-size:clamp(30px,8vw,44px);text-align:center;font-weight:700}
+.total{text-align:center;margin:6px 0 0;font-size:15px;opacity:.9}
+.total b{font-size:17px}
+.sum{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:14px}
+.sum div{background:rgba(255,255,255,.1);border-radius:12px;padding:10px 12px}
+.sum span{display:block;font-size:13px;opacity:.85}
+.sum b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.status{margin:10px 0 0;font-size:14px;text-align:center;opacity:.9}
+.status:empty{display:none}
+.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:16px;background:rgba(255,255,255,.12);padding:4px;border-radius:12px}
+.tabs a{color:#fff;text-decoration:none;text-align:center;min-height:42px;display:grid;place-items:center;border-radius:9px;font-weight:700;font-size:15px}
+.tabs a[aria-current=page]{background:#fff;color:var(--navy)}
+</style>
+<header class="top">
+  <div class="in">
+    <div class="bar"><span class="brand">Finanças do casal</span><span class="tools"><button class="me" id="me" type="button">Conta</button></span></div>
+    <div class="month"><button id="prev" type="button" aria-label="Mês anterior">‹</button><h1 id="mes">&nbsp;</h1><button id="next" type="button" aria-label="Próximo mês">›</button></div>
+    <p class="total">Gastos no mês: <b id="tot">R$ 0,00</b></p>
+    <div class="sum" id="sum"><div><span>Alex</span><b>0,00</b></div><div><span>Mari</span><b>0,00</b></div><div><span>Os dois</span><b>0,00</b></div></div>
+    <p class="status" id="status">Carregando lançamentos…</p>
+    <nav class="tabs" aria-label="Seções"><a href="#lancar" id="t-lancar" aria-current="page">Lançamentos</a><a href="#faturas" id="t-faturas">Faturas</a><a href="#orcamento" id="t-orcamento">Orçamento</a></nav>
+  </div>
+</header>
+
+<style>
+main[hidden]{display:none!important}
+.wrap{max-width:720px;margin:0 auto;padding:16px max(16px,env(safe-area-inset-right,0px)) calc(32px + env(safe-area-inset-bottom,0px)) max(16px,env(safe-area-inset-left,0px));display:grid;gap:16px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:18px}
+.card h2{font-size:20px}
+.seg{display:grid;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);background:var(--soft);border-radius:12px;padding:4px;gap:4px;margin-top:14px}
+.seg button{border:0;background:none;border-radius:9px;min-height:40px;font-size:15px;font-weight:700;color:var(--mut)}
+.seg button[aria-pressed=true]{background:var(--navy);color:#fff}
+.money{display:flex;align-items:baseline;gap:8px;margin-top:16px;border-bottom:2px solid var(--line);padding-bottom:6px}
+.money:focus-within{border-color:var(--navy)}
+.money span{font-size:22px;font-weight:700;color:var(--mut)}
+.money input{border:0;background:none;outline:none;font-size:40px;font-weight:700;width:100%;padding:0}
+.lbl{margin:18px 0 8px;font-size:14px;font-weight:700;color:var(--mut)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chips button{border:1.5px solid var(--line);background:var(--card);border-radius:999px;min-height:40px;padding:0 14px;font-size:15px;display:inline-flex;align-items:center;gap:8px}
+.chips button[aria-pressed=true]{border-color:var(--navy);background:var(--navy);color:#fff}
+.chips i{width:12px;height:12px;border-radius:50%;flex:none}
+.pags button[aria-pressed=true]{border-color:transparent;color:var(--fg,#fff);background:var(--c)}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:12px;margin-top:18px}
+.two label{display:grid;gap:6px;font-size:14px;font-weight:700;color:var(--mut)}
+.two input{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;padding:0 12px;font-size:16px;font-weight:400;color:var(--ink);width:100%}
+@media(max-width:420px){.two{grid-template-columns:minmax(0,1fr)}}
+.err{color:#c62828;font-weight:700;margin:12px 0 0}
+.actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
+.actions button{border:1.5px solid var(--line);background:var(--card);border-radius:14px;min-height:48px;padding:0 18px;font-size:16px;font-weight:700}
+.actions .primary{flex:1 1 200px;background:var(--navy);border-color:var(--navy);color:#fff;font-size:17px}
+.actions .danger{color:#c62828;border-color:#e5a3a3}
+.actions button:disabled{opacity:.5;cursor:default}
+.ro{margin:14px 0 0;padding:12px 14px;border-radius:12px;background:var(--soft);font-size:15px}
+</style>
+<main class="wrap" id="v-lancar">
+  <section class="card" id="formcard" aria-labelledby="ftitle">
+    <h2 id="ftitle">Novo lançamento</h2>
+    <div class="seg" id="aba" role="group" aria-label="Lista"></div>
+    <label class="money"><span>R$</span><input id="valor" inputmode="decimal" enterkeyhint="done" placeholder="0,00" autocomplete="off" aria-label="Valor"></label>
+    <p class="lbl">Categoria</p>
+    <div class="chips" id="cats" role="group" aria-label="Categoria"></div>
+    <p class="lbl">Pagamento</p>
+    <div class="chips pags" id="pags" role="group" aria-label="Pagamento"></div>
+    <p class="lbl">Quem</p>
+    <div class="seg" id="quem" role="group" aria-label="Quem" style="margin-top:0"></div>
+    <div class="two">
+      <label>Data<input type="date" id="data"></label>
+      <label>Anotação<input id="nota" placeholder="Ex.: mercado da semana" autocomplete="off"></label>
+    </div>
+    <p class="err" id="ferr" hidden></p>
+    <p class="ro" id="ro" hidden>Este e-mail não tem acesso para lançar. Fale com o Alex.</p>
+    <div class="actions">
+      <button class="primary" id="salvar" type="button">Lançar</button>
+      <button id="cancelar" type="button" hidden>Cancelar</button>
+      <button class="danger" id="excluir" type="button" hidden>Excluir</button>
+    </div>
+  </section>
+
+<style>
+.lh{display:grid;gap:4px}
+.list{list-style:none;margin:14px 0 0;padding:0}
+.list li+li{border-top:1px solid var(--line)}
+.list button{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;border:0;background:none;padding:12px 2px;color:var(--ink)}
+.dia{display:grid;justify-items:center;line-height:1.1}
+.dia b{font-size:20px}
+.dia span{font-size:13px;color:var(--mut)}
+.mid b{display:block;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mid span{display:block;font-size:14px;color:var(--mut);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.val{text-align:right;display:grid;justify-items:end;gap:4px}
+.val b{font-size:16px;white-space:nowrap}
+.val b.mais{color:#2e7d32}
+.tag{font-size:13px;border-radius:999px;padding:2px 9px;white-space:nowrap;color:var(--fg,#fff);background:var(--c)}
+.vazio{color:var(--mut);margin:14px 0 4px}
+.cnt{font-size:14px;color:var(--mut)}
+</style>
+  <section class="card" aria-labelledby="ltitle">
+    <div class="lh"><h2 id="ltitle">Lançamentos do mês</h2><span class="cnt" id="cnt"></span></div>
+    <div class="seg" id="filtro" role="group" aria-label="Mostrar"></div>
+    <ul class="list" id="lista"></ul>
+    <p class="vazio" id="vazio" hidden>Nenhum lançamento neste mês.</p>
+  </section>
+
+<style>
+.exp p{margin:8px 0 0;color:var(--mut);font-size:15px}
+</style>
+  <section class="card exp" aria-labelledby="xtitle">
+    <h2 id="xtitle">Excel</h2>
+    <p>Baixe os lançamentos, separados por lista, para colar na planilha ou guardar uma cópia.</p>
+    <div class="actions"><button id="xmes" type="button">Baixar este mês</button><button id="xtudo" type="button">Baixar tudo</button></div>
+  </section>
+</main>
+
+<style>
+.pp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
+.pp div{background:var(--soft);border-radius:14px;padding:12px 14px}
+.pp div.eu{outline:2px solid var(--navy)}
+.pp span{display:block;font-size:14px;color:var(--mut);font-weight:700}
+.pp b{display:block;font-size:24px;white-space:nowrap}
+.nota{margin:12px 0 0;font-size:14px;color:var(--mut)}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:16px}
+.cc{border-radius:18px;color:#fff;background:var(--g);padding:18px;display:grid;gap:12px;box-shadow:0 2px 10px rgba(0,0,0,.12)}
+.cc header{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.cc h3{margin:0;font-size:18px}
+.cc .big{font-size:28px;font-weight:700;white-space:nowrap}
+.cc .sub{font-size:14px;opacity:.9}
+.cc .sp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px}
+.cc .sp div{background:rgba(255,255,255,.16);border-radius:12px;padding:8px 12px}
+.cc .sp span{display:block;font-size:13px;opacity:.9}
+.cc .sp b{display:block;font-size:17px;white-space:nowrap}
+.cc details{background:rgba(0,0,0,.18);border-radius:12px;padding:0 12px}
+.cc summary{cursor:pointer;min-height:44px;display:flex;align-items:center;font-weight:700;font-size:15px}
+.cc ul{list-style:none;margin:0;padding:0 0 10px}
+.cc li{display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:8px;padding:7px 0;border-top:1px solid rgba(255,255,255,.18);font-size:14px}
+.cc li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.cc li b{white-space:nowrap}
+</style>
+<main class="wrap" id="v-faturas" hidden>
+  <section class="card" aria-labelledby="ftot">
+    <h2 id="ftot">Faturas do mês</h2>
+    <div class="pp" id="fpess"></div>
+    <p class="nota" id="fnota">Faturas por mês do calendário, como na planilha: compras no cartão menos os pagamentos (Pagar) lançados no mês.</p>
+  </section>
+  <div class="cards" id="fcards"></div>
+</main>
+
+<style>
+.ohero{margin-top:16px}
+.ohero span{display:block;font-size:14px;font-weight:700;color:var(--mut)}
+.ohero b{display:block;font-size:32px;line-height:1.15;white-space:nowrap}
+.osub{margin:8px 0 0;font-size:15px;color:var(--mut)}
+.neg{color:light-dark(#c62828,#ff7b7b)}
+.barra{height:8px;border-radius:99px;background:var(--soft);overflow:hidden;margin-top:6px}
+.barra i{display:block;height:100%;border-radius:99px;background:#2e7d32}
+.barra i.alto{background:#f9a825}.barra i.passou{background:#c62828}
+#ogrupos{display:grid;gap:16px}
+.gtit{margin:-18px -18px 6px;padding:14px 18px;background:var(--navy);color:#fff;font-size:18px;line-height:1.25;border-radius:17px 17px 0 0}
+.orc .l2 b{color:var(--ink)}
+.orc .l2 b.neg{color:light-dark(#c62828,#ff7b7b)}
+.orc{list-style:none;margin:0;padding:0}
+.orc li+li{border-top:1px solid var(--line)}
+.orc button{width:100%;text-align:left;border:0;background:none;padding:12px 2px;display:grid;gap:2px;color:var(--ink)}
+.orc .l1{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;align-items:baseline}
+.orc .l1 b{font-size:16px}
+.orc .l1 .ext{font-size:13px;color:var(--mut);white-space:nowrap}
+.orc .l2{font-size:13px;color:var(--mut)}
+.orc .mes{font-size:12px;background:light-dark(#fff3cd,#4a3b00);color:light-dark(#6b4e00,#ffe08a);border-radius:99px;padding:1px 7px;margin-left:6px;font-weight:700}
+.ed{position:fixed;inset:0;background:rgba(0,10,40,.55);display:grid;align-items:end;justify-items:center;padding:16px}
+.ed[hidden]{display:none}
+.ed>div{background:var(--card);border-radius:20px;padding:20px;width:min(460px,100%);display:grid;gap:12px;margin-bottom:env(safe-area-inset-bottom,0px)}
+.ed h2{font-size:20px}
+.ed p{margin:0;color:var(--mut);font-size:15px}
+</style>
+<main class="wrap" id="v-orcamento" hidden>
+  <section class="card" aria-labelledby="otit">
+    <h2 id="otit">Orçamento do mês</h2>
+    <div class="seg" id="ovisao" role="group" aria-label="De quem"></div>
+    <div class="ohero"><span id="olbl">Posso gastar</span><b id="otot">–</b></div>
+    <div class="barra" aria-hidden="true"><i id="obar" style="width:0"></i></div>
+    <p class="osub" id="osub"></p>
+  </section>
+  <div id="ogrupos"></div>
+  <p class="nota" id="onota">Toque numa categoria para mudar o orçamento. Gasto conta os lançamentos do mês nessa categoria; Resgatar desconta. As caixinhas ainda ficam só na planilha.</p>
+</main>
+<div class="ed" id="oed" hidden role="dialog" aria-modal="true" aria-labelledby="oedt">
+  <div>
+    <h2 id="oedt">Orçamento</h2>
+    <p id="oedp"></p>
+    <label class="money" style="margin-top:4px"><span>R$</span><input id="oval" inputmode="decimal" autocomplete="off" aria-label="Valor do orçamento"></label>
+    <div class="seg" id="oesc" role="group" aria-label="Vale para"></div>
+    <p class="err" id="oerr" hidden></p>
+    <div class="actions" style="margin-top:4px"><button class="primary" id="osalvar" type="button">Salvar</button><button id="opadrao" type="button" hidden>Voltar ao padrão</button><button id="ocancel" type="button">Cancelar</button></div>
+  </div>
+</div>
+
+<style>
+.toast{position:fixed;left:50%;bottom:calc(20px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);background:#14161a;color:#fff;border-radius:12px;padding:12px 16px;font-size:15px;max-width:calc(100% - 32px);box-shadow:0 6px 24px rgba(0,0,0,.25)}
+.toast:empty{display:none}
+.pick{position:fixed;inset:0;background:rgba(0,10,40,.55);display:grid;place-items:center;padding:16px}
+.pick[hidden]{display:none}
+.pick div{background:var(--card);border-radius:20px;padding:22px;width:min(380px,100%);display:grid;gap:12px}
+.pick h2{font-size:22px}
+.pick p{margin:0;color:var(--mut)}
+.pick button{min-height:52px;border-radius:14px;border:0;font-size:18px;font-weight:700;color:#14161a}
+</style>
+<div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="pick" id="pick" hidden role="dialog" aria-modal="true" aria-labelledby="ptitle">
+  <div>
+    <h2 id="ptitle">Quem é você?</h2>
+    <p>Seus lançamentos já começam na sua lista. Dá para trocar depois no botão do topo.</p>
+    <button type="button" data-me="Alex" style="background:#90caf9">Alex</button>
+    <button type="button" data-me="Mari" style="background:#f48fb1">Mari</button>
+  </div>
+</div>
+
+<style>
+.login{position:fixed;inset:0;z-index:20;background:var(--navy);color:#fff;display:grid;place-items:center;padding:calc(env(safe-area-inset-top,0px) + 16px) 16px calc(env(safe-area-inset-bottom,0px) + 16px);overflow:auto}
+.login[hidden]{display:none}
+.lcard{width:min(420px,100%);display:grid;gap:14px}
+.lcard h1{font-size:30px}
+.lcard p{margin:0;font-size:16px;opacity:.92}
+.lcard form{display:grid;gap:12px;margin-top:6px}
+.lcard label{display:grid;gap:6px;font-size:14px;font-weight:700}
+.lcard input{border:0;border-radius:12px;min-height:50px;padding:0 14px;font-size:17px;background:#fff;color:#14161a;width:100%}
+.lcard .primary{min-height:52px;border-radius:14px;border:0;background:#fff;color:var(--navy);font-size:18px;font-weight:700}
+.lcard .primary:disabled{opacity:.6}
+.lcard .alt{display:grid;gap:4px;margin-top:4px}
+.lcard .alt button{border:0;background:none;color:#fff;text-decoration:underline;min-height:44px;font-size:16px}
+.lcard .lerr{background:#ffebee;color:#b71c1c;border-radius:10px;padding:10px 12px;font-weight:700;font-size:15px;opacity:1}
+.lcard .lok{background:#e8f5e9;color:#1b5e20;border-radius:10px;padding:10px 12px;font-weight:700;font-size:15px;opacity:1}
+.conta{position:fixed;inset:0;z-index:15;background:rgba(0,10,40,.55);display:grid;align-items:end;justify-items:center;padding:16px}
+.conta[hidden]{display:none}
+.conta>div{background:var(--card);border-radius:20px;padding:20px;width:min(460px,100%);display:grid;gap:12px;margin-bottom:env(safe-area-inset-bottom,0px)}
+.conta h2{font-size:20px}
+.conta p{margin:0;color:var(--mut);font-size:15px;overflow-wrap:anywhere}
+.conta .actions{margin-top:4px}
+</style>
+<div class="login" id="login" hidden role="dialog" aria-modal="true" aria-labelledby="ltit">
+  <div class="lcard">
+    <h1 id="ltit">Finanças do casal</h1>
+    <p id="lsub">Entre com o seu e-mail e senha.</p>
+    <form id="lform" novalidate>
+      <label>E-mail<input id="lemail" type="email" inputmode="email" autocomplete="username" autocapitalize="off" spellcheck="false"></label>
+      <label>Senha<input id="lsenha" type="password" autocomplete="current-password"></label>
+      <p class="lerr" id="lerr" hidden></p>
+      <p class="lok" id="lok" hidden></p>
+      <button class="primary" id="lbtn" type="submit">Entrar</button>
+    </form>
+    <div class="alt"><button id="lmodo" type="button">Primeiro acesso? Criar minha senha</button><button id="lesq" type="button">Esqueci a senha</button></div>
+  </div>
+</div>
+<div class="login" id="verif" hidden role="dialog" aria-modal="true" aria-labelledby="vtit">
+  <div class="lcard">
+    <h1 id="vtit">Confirme seu e-mail</h1>
+    <p>Mandei um link para <b id="vemail"></b>. Abra o e-mail (olhe também no spam), toque no link e depois volte aqui.</p>
+    <p class="lerr" id="verr" hidden></p>
+    <p class="lok" id="vok" hidden></p>
+    <button class="primary" id="vjafiz" type="button">Já confirmei</button>
+    <div class="alt"><button id="vreenv" type="button">Mandar o e-mail de novo</button><button id="vsair" type="button">Usar outro e-mail</button></div>
+  </div>
+</div>
+<div class="conta" id="conta" hidden role="dialog" aria-modal="true" aria-labelledby="ctit">
+  <div>
+    <h2 id="ctit">Sua conta</h2>
+    <p id="cemail"></p>
+    <p id="csync"></p>
+    <div class="actions"><button id="ctroca" type="button">Trocar Alex / Mari</button><button class="danger" id="csair" type="button">Sair da conta</button><button id="cfechar" type="button">Fechar</button></div>
+  </div>
+</div>
+
+<script type="module" src="./app.js"></script>
+</body>
+</html>
