@@ -58,7 +58,7 @@ let orcLoaded = false;
 let me = null, canWrite = true, loaded = false, pendente = false, acessoNegado = false, confirmDel = false;
 let unsubs = [];
 const rows = new Map();
-const state = { mes: hoje().slice(0, 7), filtro: 'Todos', edit: null, form: null, ovisao: null };
+const state = { mes: hoje().slice(0, 7), filtro: 'Todos', edit: null, form: null, ovisao: null, sel: null, selDel: false };
 function novoForm(aba) {
   aba = LISTAS[aba] ? aba : (me && LISTAS[me] ? me : 'Casal');
   return { aba, valor: '', cat: '', pag: '', quem: LISTAS[aba].quem, data: hoje(), nota: '' };
@@ -109,10 +109,13 @@ function renderLista() {
     const tit = r.categoria || r.pagamento;
     const sub = [r.nota, r.aba === 'Casal' ? 'lista do casal' : 'lista ' + (r.aba === 'Alex' ? 'do Alex' : 'da Mari'), r.quem].filter(Boolean).join(' · ');
     const mais = r.pagamento === 'Entrada' || r.pagamento === 'Resgatar';
-    return `<li><button type="button" data-id="${esc(r.id)}"><span class="dia"><b>${esc(r.data.slice(8))}</b><span>${SEM[d.getDay()]}</span></span>` +
+    const aberto = state.sel === r.id;
+    return `<li class="${aberto ? 'sel' : ''}"><button type="button" class="lrow" data-id="${esc(r.id)}" aria-expanded="${aberto}"><span class="dia"><b>${esc(r.data.slice(8))}</b><span>${SEM[d.getDay()]}</span></span>` +
       `<span class="mid"><b>${esc(tit)}</b><span>${esc(sub)}</span></span>` +
       `<span class="val"><b class="${mais ? 'mais' : ''}">${mais ? '+ ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b>` +
-      `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span></button></li>`;
+      `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span></button>` +
+      (aberto ? `<div class="lacoes"><button type="button" class="led" data-acao="editar" data-id="${esc(r.id)}">Editar</button>` +
+        `<button type="button" class="lex${state.selDel ? ' conf' : ''}" data-acao="excluir" data-id="${esc(r.id)}">${state.selDel ? 'Toque de novo para excluir' : 'Excluir'}</button></div>` : '') + `</li>`;
   }).join('');
 }
 const zero = x => Math.abs(x) < 0.005 ? 0 : x;
@@ -440,12 +443,23 @@ function excluir() {
 $('lista').addEventListener('click', e => {
   const b = e.target.closest('button'); if (!b) return;
   const r = rows.get(b.dataset.id); if (!r) return;
+  if (!b.dataset.acao) {
+    if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+    state.sel = state.sel === r.id ? null : r.id; state.selDel = false; renderLista(); return;
+  }
+  if (b.dataset.acao === 'excluir') {
+    if (!state.selDel) { state.selDel = true; renderLista(); return; }
+    grava(deleteDoc(doc(fs, 'lancamentos', r.id)));
+    if (state.edit === r.id) { state.edit = null; state.form = novoForm(state.form.aba); renderForm(); }
+    state.sel = null; state.selDel = false; toast('Lançamento excluído'); renderLista(); return;
+  }
+  state.sel = null; state.selDel = false; renderLista();
   state.edit = r.id; confirmDel = false;
   state.form = { aba: LISTAS[r.aba] ? r.aba : 'Casal', valor: String(r.valor).replace('.', ','), cat: r.categoria || '', pag: r.pagamento || '', quem: r.quem || 'Os dois', data: r.data, nota: r.nota || '' };
   erro(''); renderForm();
   $('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
-$('filtro').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.filtro = b.dataset.v; renderLista(); });
+$('filtro').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.filtro = b.dataset.v; state.sel = null; state.selDel = false; renderLista(); });
 $('prev').addEventListener('click', () => { state.mes = somaMes(state.mes, -1); ed = null; renderTopo(); renderLista(); renderFaturas(); renderOrcamento(true); });
 $('next').addEventListener('click', () => { state.mes = somaMes(state.mes, 1); ed = null; renderTopo(); renderLista(); renderFaturas(); renderOrcamento(true); });
 
@@ -793,6 +807,7 @@ function conectar() {
     pendente = snap.metadata.hasPendingWrites;
     if (!snap.metadata.fromCache || !navigator.onLine) { loaded = true; clearTimeout(timer); }
     if (state.edit && !rows.has(state.edit)) { state.edit = null; renderForm(); }
+    if (state.sel && !rows.has(state.sel)) { state.sel = null; state.selDel = false; }
     atualizaStatus();
     renderTopo(); renderLista(); renderFaturas(); renderOrcamento(); renderCaixinhas();
   }, e => { clearTimeout(timer); loaded = true; erroDados(e); renderLista(); }));

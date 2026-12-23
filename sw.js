@@ -1,6 +1,6 @@
 // Guarda o app no aparelho para abrir sem internet. Os dados ficam no cache do Firebase.
-const CACHE = 'financas-v10';
-const ARQUIVOS = ['./', './index.html', './app.js?v=10', './fb.js', './xlsx.mini.min.js', './manifest.webmanifest',
+const CACHE = 'financas-v11';
+const ARQUIVOS = ['./', './index.html', './app.js?v=11', './fb.js', './xlsx.mini.min.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon.png'];
 
 self.addEventListener('install', e => {

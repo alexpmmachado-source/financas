@@ -118,7 +118,14 @@ main[hidden]{display:none!important}
 .lh{display:grid;gap:4px}
 .list{list-style:none;margin:14px 0 0;padding:0}
 .list li+li{border-top:1px solid var(--line)}
-.list button{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;border:0;background:none;padding:12px 2px;color:var(--ink)}
+.list .lrow{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;border:0;background:none;padding:12px 2px;color:var(--ink)}
+.list li.sel{background:var(--soft);border-radius:12px;margin:0 -8px;padding:0 8px}
+.list li.sel,.list li.sel+li{border-top-color:transparent}
+.lacoes{display:flex;gap:10px;padding:0 2px 12px}
+.lacoes button{flex:1;min-height:44px;border-radius:12px;font-size:15px;font-weight:700;border:1.5px solid var(--line);background:var(--card);color:var(--ink)}
+.lacoes .led{background:var(--navy);border-color:var(--navy);color:#fff}
+.lacoes .lex{color:light-dark(#c62828,#ff7b7b);border-color:light-dark(#e5a3a3,#7a3434)}
+.lacoes .lex.conf{background:#c62828;border-color:#c62828;color:#fff}
 .dia{display:grid;justify-items:center;line-height:1.1}
 .dia b{font-size:20px}
 .dia span{font-size:13px;color:var(--mut)}
@@ -375,6 +382,6 @@ main[hidden]{display:none!important}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=10"></script>
+<script type="module" src="./app.js?v=11"></script>
 </body>
 </html>
