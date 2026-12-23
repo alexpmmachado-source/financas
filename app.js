@@ -215,8 +215,9 @@ function renderOrcamento() {
     html = grupo('Despesas do casal', `<ul class="orc">${lis}</ul>`);
   } else {
     const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; return linhaOrc('casal', cat, o, g, false); }).join('');
-    const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; return linhaOrc(V, cat, o, g, true); }).join('');
-    html = grupo('Individual', lisI ? `<ul class="orc">${lisI}</ul>` : '<p class="nota">Nenhuma categoria individual ainda.</p>') +
+    let tI = 0;
+    const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; tI += o.v; return linhaOrc(V, cat, o, g, true); }).join('');
+    html = grupo('Individual', lisI ? `<ul class="orc">${lisI}</ul><div class="ototal"><span>Total</span><b>${esc(brl.format(tI))}</b></div>` : '<p class="nota">Nenhuma categoria individual ainda.</p>') +
       grupo('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), `<ul class="orc">${lisC}</ul>`);
   }
   $('ogrupos').innerHTML = html;
