@@ -55,7 +55,7 @@ function somaMes(m, k) { let [y, mm] = m.split('-').map(Number); mm += k; while 
 let divisao = { padrao: 0.5, categorias: {} };
 const orc = { padrao: {}, meses: {} }, orcDocs = new Map();
 let orcLoaded = false;
-let me = null, canWrite = true, loaded = false, pendente = false, acessoNegado = false, confirmDel = false;
+let me = null, canWrite = true, loaded = false, pendente = false, acessoNegado = false;
 let unsubs = [];
 const rows = new Map();
 const state = { mes: hoje().slice(0, 7), filtro: 'Todos', edit: null, form: null, ovisao: null, sel: null, selDel: false };
@@ -81,8 +81,6 @@ function renderForm() {
   $('ftitle').textContent = ed ? 'Editando lançamento de ' + ed.data.slice(8) + '/' + ed.data.slice(5, 7) : 'Novo lançamento';
   $('salvar').textContent = ed ? 'Salvar alteração' : (num(f.valor) > 0 ? 'Lançar ' + brl.format(num(f.valor)) : 'Lançar');
   $('cancelar').hidden = !ed;
-  $('excluir').hidden = !ed;
-  $('excluir').textContent = confirmDel ? 'Toque de novo para excluir' : 'Excluir';
   $('ro').hidden = canWrite;
   for (const b of $('formcard').querySelectorAll('button,input')) b.disabled = !canWrite;
 }
@@ -403,8 +401,7 @@ $('valor').addEventListener('keydown', e => { if (e.key === 'Enter') { e.prevent
 $('data').addEventListener('input', e => { state.form.data = e.target.value; });
 $('nota').addEventListener('input', e => { state.form.nota = e.target.value; });
 $('salvar').addEventListener('click', salvar);
-$('cancelar').addEventListener('click', () => { state.edit = null; confirmDel = false; state.form = novoForm(state.form.aba); erro(''); renderForm(); });
-$('excluir').addEventListener('click', excluir);
+$('cancelar').addEventListener('click', () => { state.edit = null; state.form = novoForm(state.form.aba); erro(''); renderForm(); });
 
 function salvar() {
   if (!canWrite) return;
@@ -429,14 +426,7 @@ function salvar() {
   }
   const keep = { aba: f.aba, pag: f.pag, data: f.data };
   state.form = novoForm(keep.aba); state.form.pag = keep.pag; state.form.data = keep.data;
-  confirmDel = false; renderForm();
-}
-function excluir() {
-  if (!state.edit || !canWrite) return;
-  if (!confirmDel) { confirmDel = true; renderForm(); return; }
-  grava(deleteDoc(doc(fs, 'lancamentos', state.edit)));
-  toast('Lançamento excluído'); state.edit = null; state.form = novoForm(state.form.aba);
-  confirmDel = false; renderForm();
+  renderForm();
 }
 
 /* ---------- list / month ---------- */
@@ -454,7 +444,7 @@ $('lista').addEventListener('click', e => {
     state.sel = null; state.selDel = false; toast('Lançamento excluído'); renderLista(); return;
   }
   state.sel = null; state.selDel = false; renderLista();
-  state.edit = r.id; confirmDel = false;
+  state.edit = r.id;
   state.form = { aba: LISTAS[r.aba] ? r.aba : 'Casal', valor: String(r.valor).replace('.', ','), cat: r.categoria || '', pag: r.pagamento || '', quem: r.quem || 'Os dois', data: r.data, nota: r.nota || '' };
   erro(''); renderForm();
   $('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
