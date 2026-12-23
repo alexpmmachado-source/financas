@@ -56,7 +56,7 @@ h1,h2{margin:0;line-height:1.1}
     <p class="total">Gastos no mês: <b id="tot">R$ 0,00</b></p>
     <div class="sum" id="sum"><div><span>Alex</span><b>0,00</b></div><div><span>Mari</span><b>0,00</b></div><div><span>Os dois</span><b>0,00</b></div></div>
     <p class="status" id="status">Carregando lançamentos…</p>
-    <nav class="tabs" aria-label="Seções"><a href="#lancar" id="t-lancar" aria-current="page">Lançar</a><a href="#faturas" id="t-faturas">Faturas</a><a href="#orcamento" id="t-orcamento">Orçamento</a><a href="#caixinhas" id="t-caixinhas">Caixinhas</a></nav>
+    <nav class="tabs" aria-label="Seções"><a href="#lancar" id="t-lancar" aria-current="page">Lançar</a><a href="#faturas" id="t-faturas">Saldo</a><a href="#orcamento" id="t-orcamento">Orçamento</a><a href="#caixinhas" id="t-caixinhas">Caixinhas</a></nav>
   </div>
 </header>
 
@@ -149,6 +149,11 @@ main[hidden]{display:none!important}
 </main>
 
 <style>
+.saldo{margin:10px 0 0;display:grid;grid-template-columns:minmax(0,1fr) auto}
+.saldo dt,.saldo dd{margin:0;padding:11px 0;border-top:1px solid var(--line);font-size:16px}
+.saldo dd{text-align:right;font-weight:700;white-space:nowrap;padding-left:12px}
+.saldo .forte{border-top:2px solid var(--ink);font-size:19px;font-weight:700}
+.saldo .cx{color:var(--mut)}
 .pp{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:10px;margin-top:14px}
 .pp div{background:var(--soft);border-radius:14px;padding:12px 14px}
 .pp div.eu{outline:2px solid var(--navy)}
@@ -173,6 +178,13 @@ main[hidden]{display:none!important}
 .cc li b{white-space:nowrap}
 </style>
 <main class="wrap" id="v-faturas" hidden>
+  <section class="card" aria-labelledby="stit">
+    <h2 id="stit">Meu saldo</h2>
+    <div class="seg" id="svisao" role="group" aria-label="De quem"></div>
+    <p class="osub" id="ssub"></p>
+    <dl class="saldo" id="saldo"></dl>
+    <p class="nota">Em conta soma suas Entradas e desconta Débito, pagamentos de fatura (Pagar) e o que foi para as caixinhas, até o fim do mês escolhido.</p>
+  </section>
   <section class="card" aria-labelledby="ftot">
     <h2 id="ftot">Faturas do mês</h2>
     <div class="pp" id="fpess"></div>
@@ -363,6 +375,6 @@ main[hidden]{display:none!important}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=9"></script>
+<script type="module" src="./app.js?v=10"></script>
 </body>
 </html>

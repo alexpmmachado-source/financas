@@ -30,6 +30,7 @@ let pessoasCarregadas = false, listasDoc = null;
 let CAIXINHAS = { Casal: [], Alex: [], Mari: [] }, cxLoaded = false;
 const movs = new Map();
 const cx = { visao: null, aberta: null, form: null, del: null, edit: null };
+let saldoVisao = null;
 const corPag = p => COR[p] || (String(p).startsWith('Pagar') ? '#c62828' : '#607d8b');
 const fgPag = p => p === 'Resgatar' ? '#14161a' : '#fff';
 const gradCartao = c => GRAD[c] || 'linear-gradient(180deg,#90a4ae,#37474f 55%,#546e7a)';
@@ -135,7 +136,61 @@ function calcFaturas(mes) {
   }
   return res;
 }
+function calcSaldo(P, mes) {
+  const O = P === 'Alex' ? 'Mari' : 'Alex', ate = mes + '-31';
+  const casalCats = ordem('casal').filter(c => c !== 'Outros Casal');
+  const parte = cat => casalCats.includes(cat) ? share(P, cat) : share(P, 'Outros Casal');
+  let conta = 0;
+  for (const r of rows.values()) {
+    if (!(String(r.data) <= ate)) continue;
+    const p = String(r.pagamento || ''), v = Number(r.valor) || 0, quem = r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
+    const sai = p === 'Débito' || p.startsWith('Pagar');
+    if (r.aba === P) {
+      if (p === 'Entrada') conta += v;
+      if (sai) conta -= v;
+      if (p === 'Acerto') conta -= v;
+      if (p === 'Guardar') conta -= v; else if (p === 'Resgatar') conta += v;
+    } else if (r.aba === O) {
+      if (p === 'Acerto') conta += v;
+    } else if (r.aba === 'Casal') {
+      if (sai) conta -= quem === P ? v : quem === O ? 0 : v * parte(r.categoria);
+      if (p === 'Guardar' || p === 'Resgatar') {
+        const carga = quem === P ? 1 : quem === 'Os dois' ? share(P, r.categoria) : 0;
+        conta += (p === 'Resgatar' ? 1 : -1) * v * carga;
+      }
+    }
+  }
+  for (const m of movs.values()) {
+    if (!(String(m.data) <= ate)) continue;
+    const efeito = m.tipo === 'Resgatei' ? 1 : m.tipo === 'Guardei' ? -1 : 0;
+    if (!efeito) continue;
+    const v = Number(m.valor) || 0;
+    if (m.dono === P) conta += efeito * v;
+    else if (m.dono === 'Casal' && (CAIXINHAS.Casal || []).includes(m.caixinha)) conta += efeito * v * share(P, m.caixinha);
+  }
+  const f = calcFaturas(mes);
+  let faturas = 0;
+  for (const c of CARTOES) faturas += f[c][P];
+  let caixinhas = 0;
+  for (const n of CAIXINHAS[P] || []) caixinhas += saldoCx(P, n).saldo;
+  for (const n of CAIXINHAS.Casal || []) caixinhas += share(P, n) * saldoCx('Casal', n).saldo;
+  return { conta: zero(conta), faturas: zero(faturas), livre: zero(conta - faturas), caixinhas: zero(caixinhas) };
+}
+function renderSaldo() {
+  const P = saldoVisao || (me === 'Mari' ? 'Mari' : 'Alex');
+  $('svisao').innerHTML = segHTML(['Alex', 'Mari'], P);
+  $('stit').textContent = P === me ? 'Meu saldo' : 'Saldo ' + (P === 'Alex' ? 'do Alex' : 'da Mari');
+  $('ssub').textContent = 'Até o fim de ' + nomeMes(state.mes).split(' ')[0].toLowerCase();
+  const s = calcSaldo(P, state.mes), neg = v => v < 0 ? ' class="neg"' : '';
+  $('saldo').innerHTML =
+    `<dt>Em conta</dt><dd${neg(s.conta)}>${esc(brl.format(s.conta))}</dd>` +
+    `<dt>Faturas a pagar</dt><dd>${esc(brl.format(s.faturas))}</dd>` +
+    `<dt class="forte">Saldo livre</dt><dd class="forte${s.livre < 0 ? ' neg' : ''}">${esc(brl.format(s.livre))}</dd>` +
+    `<dt class="cx">Nas caixinhas</dt><dd class="cx">${esc(brl.format(s.caixinhas))}</dd>`;
+}
+$('svisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; saldoVisao = b.dataset.v; renderSaldo(); });
 function renderFaturas() {
+  renderSaldo();
   const f = calcFaturas(state.mes), mesNome = nomeMes(state.mes);
   $('ftot').textContent = 'Faturas de ' + mesNome.split(' ')[0].toLowerCase();
   const tot = { Alex: 0, Mari: 0 };
@@ -745,11 +800,11 @@ function conectar() {
     const d = s.exists() ? s.data() : null;
     CAIXINHAS = { Casal: [], Alex: [], Mari: [] };
     if (d) for (const k of ABAS) if (Array.isArray(d[k])) CAIXINHAS[k] = d[k];
-    renderCaixinhas(); renderOrcamento();
+    renderCaixinhas(); renderOrcamento(); renderFaturas();
   }, erroDados));
   unsubs.push(onSnapshot(collection(fs, 'movimentos'), snap => {
     for (const ch of snap.docChanges()) { if (ch.type === 'removed') movs.delete(ch.doc.id); else movs.set(ch.doc.id, { ...ch.doc.data(), id: ch.doc.id }); }
-    cxLoaded = true; renderCaixinhas(); renderOrcamento();
+    cxLoaded = true; renderCaixinhas(); renderOrcamento(); renderFaturas();
   }, e => { cxLoaded = true; renderCaixinhas(); erroDados(e); }));
   unsubs.push(onSnapshot(doc(fs, 'config', 'divisao'), s => {
     const d = s.exists() ? s.data() : null;
