@@ -216,8 +216,8 @@ function renderOrcamento() {
   } else {
     const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; return linhaOrc('casal', cat, o, g, false); }).join('');
     const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; return linhaOrc(V, cat, o, g, true); }).join('');
-    html = grupo('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), `<ul class="orc">${lisC}</ul>`) +
-      grupo('Individual', lisI ? `<ul class="orc">${lisI}</ul>` : '<p class="nota">Nenhuma categoria individual ainda.</p>');
+    html = grupo('Individual', lisI ? `<ul class="orc">${lisI}</ul>` : '<p class="nota">Nenhuma categoria individual ainda.</p>') +
+      grupo('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), `<ul class="orc">${lisC}</ul>`);
   }
   $('ogrupos').innerHTML = html;
   const sobra = zero(tO - tG);
