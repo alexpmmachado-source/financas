@@ -218,7 +218,6 @@ main[hidden]{display:none!important}
     <div class="ohero"><span id="olbl">Posso gastar</span><b id="otot">–</b></div>
     <div class="barra" aria-hidden="true"><i id="obar" style="width:0"></i></div>
     <p class="osub" id="osub"></p>
-    <div class="olink"><button type="button" class="lnk" id="editcats">Editar categorias</button></div>
   </section>
   <div id="ogrupos"></div>
   <p class="nota" id="onota">Toque numa categoria para mudar o orçamento. Gasto conta os lançamentos do mês nessa categoria; Resgatar desconta. As caixinhas ainda ficam só na planilha.</p>
@@ -305,20 +304,21 @@ main[hidden]{display:none!important}
     <h2 id="ctit">Sua conta</h2>
     <p id="cemail"></p>
     <p id="csync"></p>
-    <div class="actions"><button id="ccats" type="button">Categorias</button><button id="ctroca" type="button">Trocar Alex / Mari</button><button class="danger" id="csair" type="button">Sair da conta</button><button id="cfechar" type="button">Fechar</button></div>
+    <div class="actions"><button id="ctroca" type="button">Trocar Alex / Mari</button><button class="danger" id="csair" type="button">Sair da conta</button><button id="cfechar" type="button">Fechar</button></div>
   </div>
 </div>
 
 <style>
-.olink{display:flex;justify-content:flex-end;margin-top:6px}
 .lnk{border:0;background:none;padding:0 2px;min-height:32px;font-size:14px;font-weight:700;color:light-dark(#002060,#9fbcff);text-decoration:underline}
-.painel{position:fixed;inset:0;z-index:16;background:var(--bg);overflow:auto}
-.painel[hidden]{display:none}
-.phead{position:sticky;top:0;z-index:1;background:var(--navy);color:#fff;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 14px max(16px,env(safe-area-inset-left,0px))}
-.phead h2{font-size:22px}
-.phead button{background:rgba(255,255,255,.15);border:0;border-radius:999px;min-height:40px;padding:0 16px;color:#fff;font-size:15px;font-weight:700}
-#cedbody{display:grid;gap:16px}
 .cedl{list-style:none;margin:0;padding:0}
+.edfoot{display:flex;justify-content:flex-end;margin-top:6px}
+.cedit .cedl li{gap:8px;min-height:56px}
+.cedit .cedl input{flex:1;border:1.5px solid var(--line);background:var(--card);border-radius:10px;min-height:42px;padding:0 10px;font-size:16px;color:var(--ink);width:100%}
+.cedit .edel s{flex:1;color:var(--mut);font-size:16px}
+.cedit .edel button{color:var(--ink)}
+.edbar{display:flex;justify-content:flex-end;gap:10px;margin-top:14px}
+.edbar button{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;padding:0 18px;font-size:15px;font-weight:700;color:var(--ink)}
+.edbar .primary{background:var(--navy);border-color:var(--navy);color:#fff}
 .cedl li{display:flex;justify-content:space-between;align-items:center;gap:10px;min-height:50px}
 .cedl li+li{border-top:1px solid var(--line)}
 .cedl span{font-size:16px}
@@ -328,14 +328,7 @@ main[hidden]{display:none!important}
 .cadd input{flex:1;border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;padding:0 12px;font-size:16px;color:var(--ink);width:100%}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
-<div class="painel" id="cated" hidden role="dialog" aria-modal="true" aria-labelledby="cedtit">
-  <div class="phead"><h2 id="cedtit">Categorias</h2><button id="cedfechar" type="button">Fechar</button></div>
-  <div class="wrap">
-    <p class="nota" style="margin:0">As categorias do casal aparecem nas três listas. Excluir uma categoria não apaga os lançamentos antigos: eles continuam salvos com o nome dela.</p>
-    <div id="cedbody"></div>
-  </div>
-</div>
 
-<script type="module" src="./app.js?v=7"></script>
+<script type="module" src="./app.js?v=8"></script>
 </body>
 </html>

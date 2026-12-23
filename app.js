@@ -203,25 +203,27 @@ function linhaOrc(g, cat, o, gasto, editavel) {
 }
 let gid = 0;
 const grupo = (titulo, corpo, orcado) => { const id = 'gt' + (++gid); return `<section class="card" aria-labelledby="${id}"><h3 class="gtit" id="${id}"><span>${esc(titulo)}</span><span class="gval"><small>Orçado</small>${esc(brl.format(orcado))}</span></h3>${corpo}</section>`; };
-function renderOrcamento() {
+function renderOrcamento(forcar) {
   const V = state.ovisao || me || 'Casal';
   $('otit').textContent = 'Orçamento de ' + nomeMes(state.mes).split(' ')[0].toLowerCase();
   $('ovisao').innerHTML = segHTML(ABAS, V);
   if (!orcLoaded) { $('otot').textContent = '–'; $('osub').textContent = 'Carregando…'; $('ogrupos').innerHTML = '<section class="card"><p class="vazio">Carregando orçamento…</p></section>'; return; }
   const G = calcGastos(state.mes);
   let tO = 0, tG = 0, html = '';
+  const bloco = (titulo, key, lis, orcado) => grupo(titulo, (ed && ed.key === key) ? corpoEdicao(key) :
+    (lis ? `<ul class="orc">${lis}</ul>` : '<p class="nota">Nenhuma categoria ainda.</p>') +
+    (ed ? '' : `<div class="edfoot"><button type="button" class="lnk" data-acao="editar" data-key="${esc(key)}">Editar categorias</button></div>`), orcado);
   if (V === 'Casal') {
     const lis = ordem('casal').map(cat => { const o = orcEf('casal', cat), g = G.casal[cat] || 0; tO += o.v; tG += g; return linhaOrc('casal', cat, o, g, true); }).join('');
-    html = grupo('Despesas do casal', `<ul class="orc">${lis}</ul>`, tO);
+    html = bloco('Despesas do casal', 'casal', lis, tO);
   } else {
     let tC = 0;
     const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; tC += o.v; return linhaOrc('casal', cat, o, g, false); }).join('');
     let tI = 0;
     const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; tI += o.v; return linhaOrc(V, cat, o, g, true); }).join('');
-    html = grupo('Individual', lisI ? `<ul class="orc">${lisI}</ul>` : '<p class="nota">Nenhuma categoria individual ainda.</p>', tI) +
-      grupo('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), `<ul class="orc">${lisC}</ul>`, tC);
+    html = bloco('Individual', V, lisI, tI) + bloco('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), 'casal', lisC, tC);
   }
-  $('ogrupos').innerHTML = html;
+  if (!ed || forcar) $('ogrupos').innerHTML = html;
   const sobra = zero(tO - tG);
   $('olbl').textContent = sobra < 0 ? 'Passou do orçamento' : 'Posso gastar';
   $('otot').textContent = brl.format(Math.abs(sobra)); $('otot').className = sobra < 0 ? 'neg' : '';
@@ -229,13 +231,13 @@ function renderOrcamento() {
   const pct = tO > 0 ? Math.min(100, tG / tO * 100) : 0;
   $('obar').style.width = pct.toFixed(1) + '%'; $('obar').className = tG > tO + 0.004 ? 'passou' : pct >= 85 ? 'alto' : '';
 }
-$('ovisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.ovisao = b.dataset.v; renderOrcamento(); });
+$('ovisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.ovisao = b.dataset.v; ed = null; renderOrcamento(true); });
 const oed = { g: null, cat: null, esc: 'mes', btn: null };
 function fecharOed() { $('oed').hidden = true; if (oed.btn && oed.btn.isConnected) oed.btn.focus(); else { const b = $('ogrupos').querySelector(`button[data-g="${CSS.escape(oed.g || '')}"][data-cat="${CSS.escape(oed.cat || '')}"]`); if (b) b.focus(); } }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('oed').hidden) fecharOed();
-  else if (!$('cated').hidden) { $('cated').hidden = true; catDel = null; }
+  else if (ed) { ed = null; renderOrcamento(true); }
   else if (!$('conta').hidden) $('conta').hidden = true;
 });
 $('ogrupos').addEventListener('click', e => {
@@ -377,8 +379,8 @@ $('lista').addEventListener('click', e => {
   $('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 $('filtro').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.filtro = b.dataset.v; renderLista(); });
-$('prev').addEventListener('click', () => { state.mes = somaMes(state.mes, -1); renderTopo(); renderLista(); renderFaturas(); renderOrcamento(); });
-$('next').addEventListener('click', () => { state.mes = somaMes(state.mes, 1); renderTopo(); renderLista(); renderFaturas(); renderOrcamento(); });
+$('prev').addEventListener('click', () => { state.mes = somaMes(state.mes, -1); ed = null; renderTopo(); renderLista(); renderFaturas(); renderOrcamento(true); });
+$('next').addEventListener('click', () => { state.mes = somaMes(state.mes, 1); ed = null; renderTopo(); renderLista(); renderFaturas(); renderOrcamento(true); });
 
 /* ---------- who am I ---------- */
 const chaveMe = () => 'fc-me:' + ((auth.currentUser && auth.currentUser.email) || '').toLowerCase();
@@ -414,75 +416,116 @@ $('pick').addEventListener('click', e => {
   defineMe();
 });
 
-/* ---------- categorias ---------- */
-let catDel = null;
+/* ---------- categorias (editadas dentro do orçamento) ---------- */
+let ed = null; // { key: 'casal' | 'Alex' | 'Mari', itens: [{ orig, nome, del }], novo, erro }
 const ordAlfa = a => a.slice().sort((x, y) => x.localeCompare(y, 'pt-BR'));
 const mesmoNome = (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0;
+const limpaNome = t => String(t || '').trim().replace(/\s+/g, ' ');
 function gruposCats() {
   const casal = LISTAS.Casal.cats.slice();
   const ind = P => LISTAS[P].cats.filter(c => !casal.includes(c));
   return { casal, Alex: ind('Alex'), Mari: ind('Mari') };
 }
-function salvarCats(g) {
+function iniciarEdicao(key) {
+  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+  const g = gruposCats();
+  const lista = ordem(key).filter(c => g[key].includes(c));
+  for (const c of g[key]) if (!lista.includes(c)) lista.push(c);
+  ed = { key, itens: lista.map(c => ({ orig: c, nome: c, del: false })), novo: '', erro: '' };
+  renderOrcamento(true);
+}
+function corpoEdicao(key) {
+  const rot = key === 'casal' ? 'do casal' : key === 'Alex' ? 'do Alex' : 'da Mari';
+  const linhas = ed.itens.map((it, i) => it.del
+    ? `<li class="edel"><s>${esc(it.orig)}</s><button type="button" data-acao="desfazer" data-i="${i}">Desfazer</button></li>`
+    : `<li><input data-i="${i}" value="${esc(it.nome)}" maxlength="30" autocomplete="off" aria-label="Nome da categoria${it.orig ? ' ' + esc(it.orig) : ' nova'}"><button type="button" data-acao="excluir" data-i="${i}">Excluir</button></li>`).join('');
+  return `<div class="cedit">${linhas ? `<ul class="cedl">${linhas}</ul>` : '<p class="nota">Nenhuma categoria ainda.</p>'}` +
+    `<div class="cadd"><input id="ednovo" placeholder="Nova categoria ${rot}" maxlength="30" autocomplete="off" enterkeyhint="done" value="${esc(ed.novo)}"><button type="button" data-acao="adicionar">Adicionar</button></div>` +
+    (ed.erro ? `<p class="err">${esc(ed.erro)}</p>` : '') +
+    `<p class="nota">Mudar o nome também muda nos lançamentos já feitos. Excluir não apaga os lançamentos antigos.</p>` +
+    `<div class="edbar"><button type="button" data-acao="cancelar">Cancelar</button><button type="button" class="primary" data-acao="salvar">Salvar</button></div></div>`;
+}
+function erroEd(t) { ed.erro = t; renderOrcamento(true); }
+function adicionarItem() {
+  const nome = limpaNome(ed.novo);
+  if (!nome) { toast('Digite o nome da nova categoria.'); return; }
+  if (ed.itens.some(it => !it.del && mesmoNome(limpaNome(it.nome), nome))) { toast(nome + ' já está na lista.'); return; }
+  ed.itens.push({ orig: null, nome, del: false }); ed.novo = ''; ed.erro = '';
+  renderOrcamento(true);
+  setTimeout(() => { const i = $('ednovo'); if (i) i.focus(); }, 30);
+}
+function salvarEdicao() {
+  const key = ed.key;
+  const vivos = ed.itens.filter(it => !it.del).map(it => ({ orig: it.orig, nome: limpaNome(it.nome) }));
+  if (vivos.some(it => !it.nome)) return erroEd('Tem uma categoria sem nome.');
+  for (let a = 0; a < vivos.length; a++) for (let b = a + 1; b < vivos.length; b++) if (mesmoNome(vivos[a].nome, vivos[b].nome)) return erroEd(vivos[a].nome + ' aparece duas vezes.');
+  const g = gruposCats();
+  const outros = key === 'casal' ? [...g.Alex, ...g.Mari] : g.casal;
+  for (const it of vivos) {
+    if (['Outros Casal', 'Outros Individual'].some(c => mesmoNome(c, it.nome))) return erroEd(it.nome + ' é um nome usado pelo orçamento. Escolha outro.');
+    if (outros.some(c => mesmoNome(c, it.nome))) return erroEd(it.nome + (key === 'casal' ? ' já existe como categoria individual.' : ' já existe nas categorias do casal.'));
+  }
+  const ren = new Map(vivos.filter(it => it.orig && it.orig !== it.nome).map(it => [it.orig, it.nome]));
+  const nomes = vivos.map(it => it.nome);
+  g[key] = nomes;
   const base = listasDoc ? JSON.parse(JSON.stringify(listasDoc)) : { listas: {}, cartoes: CARTOES, cores: COR, gradientes: GRAD, orcCats: ORC_CATS };
   base.listas = base.listas || {};
   base.listas.Casal = { quem: 'Os dois', pags: [], ...(base.listas.Casal || {}), cats: ordAlfa(g.casal) };
   for (const P of ['Alex', 'Mari']) base.listas[P] = { quem: P, pags: [], ...(base.listas[P] || {}), cats: ordAlfa([...g.casal, ...g[P]]) };
-  const oc = { casal: [], Alex: [], Mari: [], ...(base.orcCats || {}) };
-  const ajusta = (atual, cats, outros) => {
-    const r = atual.filter(c => c !== outros && cats.includes(c));
-    for (const c of cats) if (!r.includes(c)) r.push(c);
-    if (atual.includes(outros)) r.push(outros);
-    return r;
-  };
-  oc.casal = ajusta(oc.casal, g.casal, 'Outros Casal');
-  oc.Alex = ajusta(oc.Alex, g.Alex, 'Outros Individual');
-  oc.Mari = ajusta(oc.Mari, g.Mari, 'Outros Individual');
-  base.orcCats = oc;
-  grava(setDoc(doc(fs, 'config', 'listas'), base));
+  base.orcCats = { casal: [], Alex: [], Mari: [], ...(base.orcCats || {}) };
+  const atual = base.orcCats[key] || [], outrosNome = key === 'casal' ? 'Outros Casal' : 'Outros Individual';
+  const nova = atual.filter(c => c !== outrosNome).map(c => ren.get(c) || c).filter(c => nomes.includes(c));
+  for (const c of nomes) if (!nova.includes(c)) nova.push(c);
+  if (atual.includes(outrosNome)) nova.push(outrosNome);
+  base.orcCats[key] = nova;
+  const ops = [['set', doc(fs, 'config', 'listas'), base]];
+  if (ren.size) {
+    const O = key === 'Alex' ? 'Mari' : 'Alex', q = r => r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
+    const noEscopo = r => key === 'casal' || (r.aba === key && q(r) !== O) || (r.aba === O && q(r) === key);
+    for (const r of rows.values()) {
+      const nn = ren.get(r.categoria);
+      if (nn && noEscopo(r)) { const { id, ...resto } = r; ops.push(['set', doc(fs, 'lancamentos', id), { ...resto, categoria: nn, atualizado: Date.now() }]); }
+    }
+    for (const [id, d] of orcDocs) {
+      if (d && d.g === key && ren.has(d.cat)) { const nn = ren.get(d.cat); ops.push(['set', orcRef(d.escopo, key, nn), { ...d, cat: nn }]); ops.push(['del', doc(fs, 'orcamentos', id)]); }
+    }
+    if (key === 'casal') {
+      const cats = { ...(divisao.categorias || {}) }; let mudou = false;
+      for (const [a, b] of ren) if (a in cats) { cats[b] = cats[a]; delete cats[a]; mudou = true; }
+      if (mudou) ops.push(['set', doc(fs, 'config', 'divisao'), { padrao: divisao.padrao, categorias: cats }]);
+    }
+  }
+  for (let i = 0; i < ops.length; i += 450) {
+    const b = writeBatch(fs);
+    for (const [k, ref, d] of ops.slice(i, i + 450)) { if (k === 'set') b.set(ref, d); else b.delete(ref); }
+    grava(b.commit());
+  }
+  if (ren.has(state.form.cat)) state.form.cat = ren.get(state.form.cat);
+  else if (state.form.cat && ![...g.casal, ...g.Alex, ...g.Mari].includes(state.form.cat)) state.form.cat = '';
+  ed = null;
+  toast('Categorias salvas');
+  renderOrcamento(true); renderForm();
 }
-function renderCatsEd() {
-  const g = gruposCats();
-  const sec = (key, titulo, lista) => `<section class="card"><h3 class="gtit"><span>${esc(titulo)}</span></h3>` +
-    (lista.length ? `<ul class="cedl">${lista.map(c => { const id = key + '|' + c, conf = catDel === id;
-      return `<li><span>${esc(c)}</span><button type="button" data-g="${esc(key)}" data-c="${esc(c)}" class="${conf ? 'conf' : ''}" aria-label="${conf ? 'Confirmar exclusão de ' : 'Excluir '}${esc(c)}">${conf ? 'Toque de novo' : 'Excluir'}</button></li>`; }).join('')}</ul>` : '<p class="nota">Nenhuma categoria ainda.</p>') +
-    `<form class="cadd" data-g="${esc(key)}"><input aria-label="Nova categoria (${esc(titulo)})" placeholder="Nova categoria" maxlength="30" autocomplete="off" enterkeyhint="done"><button type="submit">Adicionar</button></form></section>`;
-  $('cedbody').innerHTML = sec('casal', 'Do casal', g.casal) + sec('Alex', 'Só do Alex', g.Alex) + sec('Mari', 'Só da Mari', g.Mari);
-}
-function abrirCats() {
-  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
-  catDel = null; $('conta').hidden = true; renderCatsEd(); $('cated').hidden = false; $('cedfechar').focus();
-}
-$('editcats').addEventListener('click', abrirCats);
-$('ccats').addEventListener('click', abrirCats);
-$('cedfechar').addEventListener('click', () => { $('cated').hidden = true; catDel = null; });
-$('cedbody').addEventListener('click', e => {
-  const b = e.target.closest('button[data-c]'); if (!b) return;
-  const key = b.dataset.g, cat = b.dataset.c, id = key + '|' + cat;
-  if (catDel !== id) { catDel = id; renderCatsEd(); return; }
-  catDel = null;
-  const g = gruposCats(); g[key] = g[key].filter(c => c !== cat);
-  if (state.form.cat === cat) state.form.cat = '';
-  salvarCats(g); toast('Categoria ' + cat + ' excluída');
+$('ogrupos').addEventListener('click', e => {
+  const b = e.target.closest('button[data-acao]'); if (!b) return;
+  const acao = b.dataset.acao, i = Number(b.dataset.i);
+  if (acao === 'editar') { iniciarEdicao(b.dataset.key); return; }
+  if (!ed) return;
+  if (acao === 'excluir') { const it = ed.itens[i]; if (it.orig === null) ed.itens.splice(i, 1); else it.del = true; ed.erro = ''; renderOrcamento(true); }
+  else if (acao === 'desfazer') { ed.itens[i].del = false; renderOrcamento(true); }
+  else if (acao === 'adicionar') adicionarItem();
+  else if (acao === 'cancelar') { ed = null; renderOrcamento(true); }
+  else if (acao === 'salvar') salvarEdicao();
 });
-$('cedbody').addEventListener('submit', e => {
-  e.preventDefault();
-  const f = e.target.closest('form.cadd'); if (!f) return;
-  const key = f.dataset.g, nome = f.querySelector('input').value.trim().replace(/\s+/g, ' ');
-  if (!nome) { toast('Digite o nome da categoria.'); return; }
-  const g = gruposCats();
-  const reservado = ['Outros Casal', 'Outros Individual'].some(c => mesmoNome(c, nome));
-  const noCasal = g.casal.some(c => mesmoNome(c, nome));
-  const noAlex = g.Alex.some(c => mesmoNome(c, nome)), naMari = g.Mari.some(c => mesmoNome(c, nome));
-  if (reservado) { toast('Esse nome é usado pelo orçamento. Escolha outro.'); return; }
-  if (noCasal) { toast(nome + ' já existe nas categorias do casal.'); return; }
-  if (key === 'casal' && (noAlex || naMari)) { toast(nome + ' já existe como categoria individual. Exclua de lá antes.'); return; }
-  if (key !== 'casal' && g[key].some(c => mesmoNome(c, nome))) { toast(nome + ' já existe.'); return; }
-  catDel = null;
-  g[key].push(nome);
-  salvarCats(g);
-  toast('Categoria ' + nome + ' adicionada');
-  setTimeout(() => { const i = $('cedbody').querySelector(`form[data-g="${CSS.escape(key)}"] input`); if (i) i.focus(); }, 50);
+$('ogrupos').addEventListener('input', e => {
+  if (!ed) return;
+  if (e.target.id === 'ednovo') ed.novo = e.target.value;
+  else if (e.target.dataset.i != null) ed.itens[Number(e.target.dataset.i)].nome = e.target.value;
+});
+$('ogrupos').addEventListener('keydown', e => {
+  if (!ed || e.key !== 'Enter') return;
+  if (e.target.id === 'ednovo') { e.preventDefault(); adicionarItem(); }
+  else if (e.target.dataset.i != null) { e.preventDefault(); e.target.blur(); }
 });
 
 /* ---------- Excel ---------- */
@@ -573,7 +616,6 @@ function conectar() {
       rebuildOrc();
     }
     renderAll();
-    if (!$('cated').hidden) renderCatsEd();
   }, erroDados));
   unsubs.push(onSnapshot(doc(fs, 'config', 'pessoas'), s => {
     const d = s.exists() ? s.data() : null;
@@ -678,7 +720,7 @@ $('vsair').addEventListener('click', async () => { try { await signOut(auth); } 
 onAuthStateChanged(auth, async user => {
   if (!user) {
     pararDados(); renderAll();
-    $('verif').hidden = true; $('conta').hidden = true; $('pick').hidden = true; $('cated').hidden = true;
+    $('verif').hidden = true; $('conta').hidden = true; $('pick').hidden = true; ed = null;
     modo = 'entrar'; renderModo(); $('login').hidden = false;
     return;
   }
