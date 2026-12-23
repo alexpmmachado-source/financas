@@ -74,7 +74,13 @@ function renderForm() {
   const colunas = cols => `<div class="cols" style="--n:${cols.length}">` + cols.map(([tit, itens]) => `<div class="col"><p class="ctit">${esc(tit)}</p>${itens || '<p class="cvazio">Nenhuma</p>'}</div>`).join('') + `</div>`;
   const comCaixinha = new Set([...(CAIXINHAS.Casal || []), ...(f.aba !== 'Casal' ? (CAIXINHAS[f.aba] || []) : [])]);
   const btnCat = c => `<button type="button" data-v="${esc(c)}" aria-pressed="${c === f.cat}">${esc(c)}</button>`;
-  $('cats').innerHTML = colunas([['Sem caixinha', L.cats.filter(c => !comCaixinha.has(c)).map(btnCat).join('')], ['Com caixinha', L.cats.filter(c => comCaixinha.has(c)).map(btnCat).join('')]]);
+  const porCaixinha = cats => colunas([['Sem caixinha', cats.filter(c => !comCaixinha.has(c)).map(btnCat).join('')], ['Com caixinha', cats.filter(c => comCaixinha.has(c)).map(btnCat).join('')]]);
+  if (f.aba === 'Casal') $('cats').innerHTML = porCaixinha(L.cats);
+  else {
+    const doCasal = new Set(LISTAS.Casal.cats);
+    $('cats').innerHTML = `<p class="ptit">Individuais</p>` + porCaixinha(L.cats.filter(c => !doCasal.has(c))) +
+      `<p class="ptit p2">Do casal</p>` + porCaixinha(L.cats.filter(c => doCasal.has(c)));
+  }
   const grupoPag = p => p === 'Guardar' || p === 'Resgatar' ? 0 : CARTOES.includes(p) ? 2 : 1;
   const posConta = p => p === 'Entrada' ? 0 : p === 'Débito' ? 1 : 2;
   const gp = [[], [], []];
