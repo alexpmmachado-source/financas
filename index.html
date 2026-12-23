@@ -378,6 +378,33 @@ html:has(#oed:not([hidden])){overflow:hidden}
 .pick button{min-height:52px;border-radius:14px;border:0;font-size:18px;font-weight:700;color:#14161a}
 </style>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
+<div class="hud" id="hud" hidden role="status" aria-live="polite">
+  <div class="hudbox">
+    <svg class="hudsvg" viewBox="0 0 52 52" aria-hidden="true"><circle class="hc" cx="26" cy="26" r="24"/><path class="hk" d="M15 27.5l7.5 7.5L38 19"/></svg>
+    <p class="hudt" id="hudt">Lançado!</p>
+    <p class="huds" id="huds"></p>
+    <p class="hudn" id="hudn" hidden></p>
+  </div>
+</div>
+<style>
+/* confirmação animada de lançamento */
+.hud{position:fixed;inset:0;z-index:30;display:grid;place-items:center;pointer-events:none;padding:24px}
+.hud[hidden]{display:none}
+.hudbox{background:rgba(8,16,38,.9);-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px);color:#fff;border-radius:24px;padding:24px 28px 20px;min-width:200px;max-width:300px;text-align:center;box-shadow:0 16px 48px rgba(0,0,0,.35);animation:hudin .32s cubic-bezier(.2,.9,.3,1.25) both}
+.hud.sai .hudbox{animation:hudout .25s ease-in both}
+.hudsvg{width:78px;height:78px;display:block;margin:0 auto 12px;overflow:visible;animation:hudpop .3s .82s ease-out both}
+.hc{transform:rotate(-90deg);transform-box:fill-box;transform-origin:center;fill:transparent;stroke:#2ecc71;stroke-width:3;stroke-dasharray:151;stroke-dashoffset:151;animation:huddraw .45s .12s ease-out forwards,hudfill .25s .52s ease-out forwards}
+.hk{fill:none;stroke:#fff;stroke-width:4.5;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:34;stroke-dashoffset:34;animation:huddraw .3s .6s ease-out forwards}
+.hudt{margin:0;font-size:21px;font-weight:700}
+.huds{margin:4px 0 0;font-size:15px;color:rgba(255,255,255,.82)}
+.hudn{margin:8px 0 0;font-size:13px;color:rgba(255,255,255,.65)}
+@keyframes huddraw{to{stroke-dashoffset:0}}
+@keyframes hudfill{to{fill:#2ecc71}}
+@keyframes hudpop{50%{transform:scale(1.1)}}
+@keyframes hudin{from{opacity:0;transform:scale(.8)}to{opacity:1;transform:none}}
+@keyframes hudout{to{opacity:0;transform:scale(.94)}}
+@media (prefers-reduced-motion:reduce){.hudbox,.hudsvg,.hc,.hk{animation:none}.hc{stroke-dashoffset:0;fill:#2ecc71}.hk{stroke-dashoffset:0}}
+</style>
 <div class="pick" id="pick" hidden role="dialog" aria-modal="true" aria-labelledby="ptitle">
   <div>
     <h2 id="ptitle">Quem é você?</h2>
@@ -464,6 +491,6 @@ html:has(#oed:not([hidden])){overflow:hidden}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=19"></script>
+<script type="module" src="./app.js?v=20"></script>
 </body>
 </html>

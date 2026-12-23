@@ -543,6 +543,15 @@ $('nota').addEventListener('input', e => { state.form.nota = e.target.value; });
 $('salvar').addEventListener('click', salvar);
 $('cancelar').addEventListener('click', () => { state.edit = null; state.form = novoForm(state.form.aba); erro(''); erroValor(''); renderForm(); mostraPasso(); });
 
+/* Confirmação animada (círculo verde com ✓ no meio da tela) */
+let hudT = null;
+const resumoFeito = d => [brl.format(d.valor), d.categoria || d.pagamento].join(' · ') + (d.mes !== state.mes ? ' · em ' + nomeMes(d.mes).split(' ')[0].toLowerCase() : '');
+function mostraFeito(titulo, sub, nota) {
+  const h = $('hud'); clearTimeout(hudT);
+  $('hudt').textContent = titulo; $('huds').textContent = sub; $('hudn').textContent = nota || ''; $('hudn').hidden = !nota;
+  h.classList.remove('sai'); h.hidden = true; void h.offsetWidth; h.hidden = false;
+  hudT = setTimeout(() => { h.classList.add('sai'); hudT = setTimeout(() => { h.hidden = true; h.classList.remove('sai'); }, 260); }, nota ? 2200 : 1500);
+}
 function salvar() {
   if (!canWrite) return;
   const f = state.form, v = num(f.valor);
@@ -552,18 +561,18 @@ function salvar() {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.data)) { erro('Escolha a data.'); return; }
   const dados = { aba: f.aba, data: f.data, mes: f.data.slice(0, 7), pagamento: f.pag, categoria: f.cat, valor: Math.round(v * 100) / 100,
     quem: f.quem, nota: f.nota.trim(), pessoa: me || '', atualizado: Date.now() };
-  const offline = navigator.onLine ? '' : ' (sobe quando a internet voltar)';
+  const offline = navigator.onLine ? '' : 'Sobe quando a internet voltar.';
   erro('');
   if (state.edit) {
     const old = rows.get(state.edit) || {};
     const { id, ...resto } = old;
     grava(setDoc(doc(fs, 'lancamentos', state.edit), { ...resto, ...dados }));
-    toast('Alteração salva' + offline);
+    mostraFeito('Alteração salva', resumoFeito(dados), offline);
     state.edit = null;
   } else {
     dados.criado = Date.now();
     grava(setDoc(doc(collection(fs, 'lancamentos')), dados));
-    toast('Lançado ' + brl.format(dados.valor) + (dados.mes !== state.mes ? ' em ' + nomeMes(dados.mes).toLowerCase() : '') + offline);
+    mostraFeito('Lançado!', resumoFeito(dados), offline);
   }
   const keep = { aba: f.aba, data: f.data };
   state.form = novoForm(keep.aba); state.form.data = keep.data;
