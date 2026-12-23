@@ -299,9 +299,9 @@ function renderOrcamento(forcar) {
   if (!orcLoaded) { $('otot').textContent = '–'; $('osub').textContent = 'Carregando…'; $('ogrupos').innerHTML = '<section class="card"><p class="vazio">Carregando orçamento…</p></section>'; return; }
   const G = calcGastos(state.mes);
   let tO = 0, tG = 0, html = '';
-  const bloco = (titulo, key, lis, orcado) => grupo(titulo, (ed && ed.key === key) ? corpoEdicao(key) :
+  const bloco = (titulo, key, lis, orcado) => grupo(titulo,
     (lis ? `<ul class="orc">${lis}</ul>` : '<p class="nota">Nenhuma categoria ainda.</p>') +
-    (ed ? '' : `<div class="edfoot"><button type="button" class="lnk" data-acao="editar" data-key="${esc(key)}">Editar categorias</button></div>`), orcado);
+    `<div class="edfoot"><button type="button" class="mais" data-nova="${esc(key)}" aria-label="Adicionar categoria ${esc(key === 'casal' ? 'do casal' : key === 'Alex' ? 'do Alex' : 'da Mari')}">+</button></div>`, orcado);
   if (V === 'Casal') {
     const lis = ordem('casal').map(cat => { const o = orcEf('casal', cat), g = G.casal[cat] || 0; tO += o.v; tG += g; return linhaOrc('casal', cat, o, g); }).join('');
     html = bloco('Despesas do casal', 'casal', lis, tO);
@@ -312,7 +312,7 @@ function renderOrcamento(forcar) {
     const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; tI += o.v; return linhaOrc(V, cat, o, g); }).join('');
     html = bloco('Individual', V, lisI, tI) + bloco('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), 'casal', lisC, tC);
   }
-  if (!ed || forcar) $('ogrupos').innerHTML = html;
+  $('ogrupos').innerHTML = html;
   const sobra = zero(tO - tG);
   $('olbl').textContent = sobra < 0 ? 'Passou do orçamento' : 'Posso gastar';
   $('otot').textContent = brl.format(Math.abs(sobra)); $('otot').className = sobra < 0 ? 'neg' : '';
@@ -320,13 +320,12 @@ function renderOrcamento(forcar) {
   const pct = tO > 0 ? Math.min(100, tG / tO * 100) : 0;
   $('obar').style.width = pct.toFixed(1) + '%'; $('obar').className = tG > tO + 0.004 ? 'passou' : pct >= 85 ? 'alto' : '';
 }
-$('ovisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.ovisao = b.dataset.v; ed = null; orcSel = null; orcSelDel = false; renderOrcamento(true); });
+$('ovisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.ovisao = b.dataset.v; orcSel = null; orcSelDel = false; renderOrcamento(true); });
 const oed = { g: null, cat: null, esc: 'mes', btn: null };
 function fecharOed() { $('oed').hidden = true; if (oed.btn && oed.btn.isConnected) oed.btn.focus(); else { const b = $('ogrupos').querySelector(`button[data-g="${CSS.escape(oed.g || '')}"][data-cat="${CSS.escape(oed.cat || '')}"]`); if (b) b.focus(); } }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('oed').hidden) fecharOed();
-  else if (ed) { ed = null; renderOrcamento(true); }
   else if (cx.edit) { cx.edit = null; renderCaixinhas(true); }
   else if (!$('conta').hidden) $('conta').hidden = true;
 });
@@ -349,7 +348,20 @@ $('ogrupos').addEventListener('click', e => {
   orcSel = orcSel === id ? null : id; orcSelDel = false;
   renderOrcamento(true);
 });
+$('ogrupos').addEventListener('click', e => { const b = e.target.closest('button[data-nova]'); if (b) abrirNova(b.dataset.nova); });
+function abrirNova(key) {
+  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+  orcSel = null; orcSelDel = false; renderOrcamento(true);
+  oed.nova = true; oed.g = key; oed.cat = ''; oed.esc = 'todos'; oed.v0 = 0; oed.mes0 = false; oed.btn = null;
+  $('oedt').textContent = 'Nova categoria ' + (key === 'casal' ? 'do casal' : key === 'Alex' ? 'do Alex' : 'da Mari');
+  $('onomel').hidden = false; $('onome').value = '';
+  $('oedp').textContent = key === 'casal' ? 'Orçamento total do casal (pode deixar 0 e definir depois).' : 'Orçamento (pode deixar 0 e definir depois).';
+  $('oval').value = '';
+  $('opadrao').hidden = true; $('oerr').hidden = true;
+  renderOesc(); $('oed').hidden = false; $('onome').focus();
+}
 function abrirOed(g, cat) {
+  oed.nova = false;
   oed.g = g; oed.cat = cat; oed.esc = 'mes';
   const o = orcEf(g, cat); oed.v0 = o.v; oed.mes0 = o.mes;
   const balde = ehBalde(cat);
@@ -363,7 +375,7 @@ function abrirOed(g, cat) {
   $('oval').value = String(o.v).replace('.', ',');
   $('opadrao').hidden = !o.mes; $('oerr').hidden = true;
   renderOesc(); $('oed').hidden = false;
-  if (balde) { $('oval').focus(); $('oval').select(); } else $('onome').focus();
+  $('oval').focus(); $('oval').select();
 }
 function renderOesc() {
   const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
@@ -374,14 +386,35 @@ $('ocancel').addEventListener('click', fecharOed);
 $('oed').addEventListener('click', e => { if (e.target === $('oed')) fecharOed(); });
 $('oval').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvarOrc(); } });
 $('onome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('oval').focus(); $('oval').select(); } });
+$('oed').addEventListener('transitionend', () => mostraCampo(document.activeElement));
 $('osalvar').addEventListener('click', salvarOrc);
 $('opadrao').addEventListener('click', () => {
   grava(deleteDoc(orcRef(state.mes, oed.g, oed.cat)));
   toast(oed.cat + ' voltou ao padrão'); fecharOed();
 });
 function salvarOrc() {
-  const v = num($('oval').value);
   const erroOed = t => { $('oerr').textContent = t; $('oerr').hidden = false; };
+  if (oed.nova) {
+    const nome = limpaNome($('onome').value);
+    if (!nome) return erroOed('Digite o nome da categoria.');
+    const txt = String($('oval').value).trim(), vn = txt ? num(txt) : 0;
+    if (!(vn >= 0)) return erroOed('Confira o valor.');
+    const nomes = [...gruposCats()[oed.g], nome];
+    const erroNomes = checarNomes(oed.g, nomes);
+    if (erroNomes) return erroOed(erroNomes);
+    aplicarCategorias(oed.g, nomes, new Map());
+    const val = Math.round(vn * 100) / 100;
+    if (val > 0) {
+      const base = { g: oed.g, cat: nome, valor: val, por: me || '', atualizado: new Date().toISOString() };
+      if (oed.esc === 'todos') grava(setDoc(orcRef('padrao', oed.g, nome), { escopo: 'padrao', ...base }));
+      else grava(setDoc(orcRef(state.mes, oed.g, nome), { escopo: state.mes, ...base }));
+    }
+    oed.nova = false; oed.cat = nome;
+    toast('Categoria ' + nome + ' criada');
+    fecharOed(); renderOrcamento(true); renderForm();
+    return;
+  }
+  const v = num($('oval').value);
   if (!(v >= 0)) return erroOed('Digite um valor.');
   const val = Math.round(v * 100) / 100;
   let cat = oed.cat, renomeou = false;
@@ -512,8 +545,8 @@ $('lista').addEventListener('click', e => {
   $('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
 $('filtro').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.filtro = b.dataset.v; state.sel = null; state.selDel = false; renderLista(); });
-$('prev').addEventListener('click', () => { state.mes = somaMes(state.mes, -1); ed = null; renderTopo(); renderLista(); renderFaturas(); renderOrcamento(true); });
-$('next').addEventListener('click', () => { state.mes = somaMes(state.mes, 1); ed = null; renderTopo(); renderLista(); renderFaturas(); renderOrcamento(true); });
+$('prev').addEventListener('click', () => { state.mes = somaMes(state.mes, -1); orcSel = null; renderTopo(); renderLista(); renderFaturas(); renderOrcamento(true); });
+$('next').addEventListener('click', () => { state.mes = somaMes(state.mes, 1); orcSel = null; renderTopo(); renderLista(); renderFaturas(); renderOrcamento(true); });
 
 /* ---------- who am I ---------- */
 const chaveMe = () => 'fc-me:' + ((auth.currentUser && auth.currentUser.email) || '').toLowerCase();
@@ -550,7 +583,6 @@ $('pick').addEventListener('click', e => {
 });
 
 /* ---------- categorias (editadas dentro do orçamento) ---------- */
-let ed = null; // { key: 'casal' | 'Alex' | 'Mari', itens: [{ orig, nome, del }], novo, erro }
 const ordAlfa = a => a.slice().sort((x, y) => x.localeCompare(y, 'pt-BR'));
 const mesmoNome = (a, b) => a.localeCompare(b, 'pt-BR', { sensitivity: 'base' }) === 0;
 const limpaNome = t => String(t || '').trim().replace(/\s+/g, ' ');
@@ -558,35 +590,6 @@ function gruposCats() {
   const casal = LISTAS.Casal.cats.slice();
   const ind = P => LISTAS[P].cats.filter(c => !casal.includes(c));
   return { casal, Alex: ind('Alex'), Mari: ind('Mari') };
-}
-function iniciarEdicao(key) {
-  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
-  orcSel = null; orcSelDel = false;
-  const g = gruposCats();
-  const lista = ordem(key).filter(c => g[key].includes(c));
-  for (const c of g[key]) if (!lista.includes(c)) lista.push(c);
-  ed = { key, itens: lista.map(c => ({ orig: c, nome: c, del: false })), novo: '', erro: '' };
-  renderOrcamento(true);
-}
-function corpoEdicao(key) {
-  const rot = key === 'casal' ? 'do casal' : key === 'Alex' ? 'do Alex' : 'da Mari';
-  const linhas = ed.itens.map((it, i) => it.del
-    ? `<li class="edel"><s>${esc(it.orig)}</s><button type="button" data-acao="desfazer" data-i="${i}">Desfazer</button></li>`
-    : `<li><input data-i="${i}" value="${esc(it.nome)}" maxlength="30" autocomplete="off" aria-label="Nome da categoria${it.orig ? ' ' + esc(it.orig) : ' nova'}"><button type="button" data-acao="excluir" data-i="${i}">Excluir</button></li>`).join('');
-  return `<div class="cedit">${linhas ? `<ul class="cedl">${linhas}</ul>` : '<p class="nota">Nenhuma categoria ainda.</p>'}` +
-    `<div class="cadd"><input id="ednovo" placeholder="Nova categoria ${rot}" maxlength="30" autocomplete="off" enterkeyhint="done" value="${esc(ed.novo)}"><button type="button" data-acao="adicionar">Adicionar</button></div>` +
-    (ed.erro ? `<p class="err">${esc(ed.erro)}</p>` : '') +
-    `<p class="nota">Mudar o nome também muda nos lançamentos já feitos. Excluir não apaga os lançamentos antigos.</p>` +
-    `<div class="edbar"><button type="button" data-acao="cancelar">Cancelar</button><button type="button" class="primary" data-acao="salvar">Salvar</button></div></div>`;
-}
-function erroEd(t) { ed.erro = t; renderOrcamento(true); }
-function adicionarItem() {
-  const nome = limpaNome(ed.novo);
-  if (!nome) { toast('Digite o nome da nova categoria.'); return; }
-  if (ed.itens.some(it => !it.del && mesmoNome(limpaNome(it.nome), nome))) { toast(nome + ' já está na lista.'); return; }
-  ed.itens.push({ orig: null, nome, del: false }); ed.novo = ''; ed.erro = '';
-  renderOrcamento(true);
-  setTimeout(() => { const i = $('ednovo'); if (i) i.focus(); }, 30);
 }
 function checarNomes(key, nomes) {
   if (nomes.some(n => !n)) return 'Tem uma categoria sem nome.';
@@ -598,17 +601,6 @@ function checarNomes(key, nomes) {
     if (outros.some(c => mesmoNome(c, n))) return n + (key === 'casal' ? ' já existe como categoria individual.' : ' já existe nas categorias do casal.');
   }
   return '';
-}
-function salvarEdicao() {
-  const key = ed.key;
-  const vivos = ed.itens.filter(it => !it.del).map(it => ({ orig: it.orig, nome: limpaNome(it.nome) }));
-  const nomes = vivos.map(it => it.nome);
-  const erroNomes = checarNomes(key, nomes);
-  if (erroNomes) return erroEd(erroNomes);
-  aplicarCategorias(key, nomes, new Map(vivos.filter(it => it.orig && it.orig !== it.nome).map(it => [it.orig, it.nome])));
-  ed = null;
-  toast('Categorias salvas');
-  renderOrcamento(true); renderForm();
 }
 function aplicarCategorias(key, nomes, ren) {
   const g = gruposCats();
@@ -654,28 +646,6 @@ function aplicarCategorias(key, nomes, ren) {
   if (ren.has(state.form.cat)) state.form.cat = ren.get(state.form.cat);
   else if (state.form.cat && ![...g.casal, ...g.Alex, ...g.Mari].includes(state.form.cat)) state.form.cat = '';
 }
-$('ogrupos').addEventListener('click', e => {
-  const b = e.target.closest('button[data-acao]'); if (!b) return;
-  const acao = b.dataset.acao, i = Number(b.dataset.i);
-  if (acao === 'editar') { iniciarEdicao(b.dataset.key); return; }
-  if (!ed) return;
-  if (acao === 'excluir') { const it = ed.itens[i]; if (it.orig === null) ed.itens.splice(i, 1); else it.del = true; ed.erro = ''; renderOrcamento(true); }
-  else if (acao === 'desfazer') { ed.itens[i].del = false; renderOrcamento(true); }
-  else if (acao === 'adicionar') adicionarItem();
-  else if (acao === 'cancelar') { ed = null; renderOrcamento(true); }
-  else if (acao === 'salvar') salvarEdicao();
-});
-$('ogrupos').addEventListener('input', e => {
-  if (!ed) return;
-  if (e.target.id === 'ednovo') ed.novo = e.target.value;
-  else if (e.target.dataset.i != null) ed.itens[Number(e.target.dataset.i)].nome = e.target.value;
-});
-$('ogrupos').addEventListener('keydown', e => {
-  if (!ed || e.key !== 'Enter') return;
-  if (e.target.id === 'ednovo') { e.preventDefault(); adicionarItem(); }
-  else if (e.target.dataset.i != null) { e.preventDefault(); e.target.blur(); }
-});
-
 /* ---------- caixinhas ---------- */
 const TIPOS_CX = ['Guardei', 'Resgatei', 'Rendeu', 'Saldo inicial'];
 const donoNome = d => d === 'Casal' ? 'do casal' : d === 'Alex' ? 'do Alex' : 'da Mari';
@@ -1003,7 +973,7 @@ $('vsair').addEventListener('click', async () => { try { await signOut(auth); } 
 onAuthStateChanged(auth, async user => {
   if (!user) {
     pararDados(); renderAll();
-    $('verif').hidden = true; $('conta').hidden = true; $('pick').hidden = true; ed = null;
+    $('verif').hidden = true; $('conta').hidden = true; $('pick').hidden = true; orcSel = null;
     modo = 'entrar'; renderModo(); $('login').hidden = false;
     return;
   }
@@ -1021,6 +991,27 @@ onAuthStateChanged(auth, async user => {
   $('verif').hidden = true;
   conectar();
 });
+
+/* ---------- teclado do celular ---------- */
+const vv = window.visualViewport;
+function ajustaTela() {
+  if (!vv) return;
+  const st = document.documentElement.style;
+  st.setProperty('--vvh', Math.round(vv.height) + 'px');
+  st.setProperty('--vvt', Math.round(vv.offsetTop) + 'px');
+}
+function mostraCampo(el) {
+  if (!el || !(el.tagName === 'INPUT' || el.tagName === 'TEXTAREA')) return;
+  const topo = vv ? vv.offsetTop : 0, altura = vv ? vv.height : innerHeight;
+  const r = el.getBoundingClientRect();
+  if (r.top < topo + 12 || r.bottom > topo + altura - 12) el.scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+if (vv) {
+  vv.addEventListener('resize', () => { ajustaTela(); setTimeout(() => mostraCampo(document.activeElement), 60); });
+  vv.addEventListener('scroll', ajustaTela);
+  ajustaTela();
+}
+document.addEventListener('focusin', e => setTimeout(() => mostraCampo(e.target), 380));
 
 /* ---------- boot ---------- */
 state.form = novoForm();
