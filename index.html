@@ -129,6 +129,15 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .passo.ativo .pskip{display:block}
 .pskip[aria-pressed=true]{border-style:solid;border-color:var(--navy);background:var(--navy);color:#fff}
 .pbody{padding:0 10px 12px}
+.fhead{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px}
+.fcancel{display:inline-flex;align-items:center;gap:7px;flex:none;border:1.5px solid light-dark(#e5a3a3,#7a3434);background:var(--card);color:light-dark(#c62828,#ff7b7b);border-radius:999px;min-height:36px;padding:0 12px;font-size:14px;font-weight:700}
+.fhead h2{font-size:19px}
+.fsub{margin:3px 0 0;font-size:14px;color:var(--mut)}
+.passo .actions{flex-wrap:nowrap}
+.passo .actions .primary{order:2;flex:1 1 auto;min-width:0;padding:0 12px;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.passo .actions #cancelar{order:1;flex:none;padding:0 16px}
+.fcancel[hidden]{display:none}
+.fcancel svg{width:11px;height:11px;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;fill:none}
 .passo:not(.ativo) .pbody{display:none}
 .vrow{display:flex;align-items:center;gap:10px}
 .passo .money{margin-top:0;flex:1;min-width:0}
@@ -142,7 +151,10 @@ button.pbtn:disabled{cursor:default;opacity:1}
 </style>
 <main class="wrap" id="v-lancar">
   <section class="card" id="formcard" aria-labelledby="ftitle">
-    <h2 id="ftitle">Novo lançamento</h2>
+    <div class="fhead">
+      <div class="ftit"><h2 id="ftitle">Novo lançamento</h2><p class="fsub" id="fsub" hidden></p></div>
+      <button type="button" class="fcancel" id="fcancel" hidden><svg viewBox="0 0 12 12" aria-hidden="true"><path d="M2 2l8 8M10 2l-8 8"/></svg>Cancelar</button>
+    </div>
     <div class="seg" id="aba" role="group" aria-label="Lista"></div>
     <ol class="fluxo" id="fluxo">
       <li class="passo" id="p-valor">
@@ -177,7 +189,7 @@ button.pbtn:disabled{cursor:default;opacity:1}
           <p class="err" id="ferr" hidden></p>
           <div class="actions">
             <button class="primary" id="salvar" type="button">Lançar</button>
-            <button id="cancelar" type="button" hidden>Cancelar</button>
+            <button id="cancelar" type="button">Cancelar</button>
           </div>
         </div>
       </li>
@@ -507,6 +519,6 @@ button:not(:disabled):active,.tabs a:active{transform:scale(.95)}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=21"></script>
+<script type="module" src="./app.js?v=22"></script>
 </body>
 </html>

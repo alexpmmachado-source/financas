@@ -102,9 +102,11 @@ function renderForm() {
   if ($('data').value !== f.data) $('data').value = f.data;
   if ($('nota').value !== f.nota) $('nota').value = f.nota;
   const ed = state.edit && rows.get(state.edit);
-  $('ftitle').textContent = ed ? 'Editando lançamento de ' + ed.data.slice(8) + '/' + ed.data.slice(5, 7) : 'Novo lançamento';
+  $('ftitle').textContent = ed ? 'Editar lançamento' : 'Novo lançamento';
+  $('fsub').textContent = ed ? 'de ' + ed.data.slice(8) + '/' + ed.data.slice(5, 7) + ' · ' + brl.format(Number(ed.valor) || 0) : '';
+  $('fsub').hidden = !ed;
   $('salvar').textContent = ed ? 'Salvar alteração' : (num(f.valor) > 0 ? 'Lançar ' + brl.format(num(f.valor)) : 'Lançar');
-  $('cancelar').hidden = !ed;
+  atualizaCancelar();
   $('ro').hidden = canWrite;
   for (const b of $('formcard').querySelectorAll('button,input')) b.disabled = !canWrite;
   const resumo = { valor: brl.format(num(f.valor) || 0), cat: f.cat || 'Sem categoria', pag: f.pag, quem: f.quem };
@@ -121,12 +123,26 @@ function renderForm() {
 function mostraPasso() {
   requestAnimationFrame(() => {
     const el = $('p-' + state.form.passo); if (!el || $('v-lancar').hidden) return;
-    const r = el.getBoundingClientRect();
-    if (r.top < 8 || r.top > innerHeight * 0.6) window.scrollTo({ top: Math.max(0, scrollY + r.top - 12), behavior: 'smooth' });
+    const r = el.getBoundingClientRect(), topo = $('formcard').getBoundingClientRect().top;
+    if (topo >= 0 && r.bottom <= innerHeight - 8) return;
+    const alvo = r.bottom - topo + 24 <= innerHeight ? topo - 12 : r.top - 12;
+    if (Math.abs(alvo) > 4) window.scrollTo({ top: Math.max(0, scrollY + alvo), behavior: 'smooth' });
   });
 }
 function avanca() { const f = state.form; f.passo = proxPasso(f); renderForm(); mostraPasso(); }
 function erroValor(t) { $('verr').textContent = t; $('verr').hidden = !t; }
+/* Cancelar: aparece no topo do formulário assim que há algo preenchido (ou numa edição) */
+function atualizaCancelar() {
+  const f = state.form;
+  $('fcancel').hidden = !(state.edit || num(f.valor) > 0 || PASSOS.some(p => f.ok[p]) || f.nota.trim());
+}
+function cancelarLanc() {
+  const ed = !!state.edit;
+  const a = document.activeElement; if (a && a.blur && $('formcard').contains(a)) a.blur();
+  state.edit = null; state.form = novoForm(state.form.aba); erro(''); erroValor('');
+  renderForm(); mostraPasso();
+  toast(ed ? 'Edição cancelada' : 'Lançamento cancelado');
+}
 function doMes() { return [...rows.values()].filter(r => r.mes === state.mes); }
 function renderTopo() {
   $('mes').textContent = nomeMes(state.mes);
@@ -548,7 +564,7 @@ $('cats').addEventListener('click', e => { const b = e.target.closest('button');
 $('semcat').addEventListener('click', e => escolhe('cat', e.currentTarget, () => { state.form.cat = ''; state.form.ok.cat = true; }));
 $('pags').addEventListener('click', e => { const b = e.target.closest('button'); escolhe('pag', b, () => { state.form.pag = b.dataset.v; state.form.ok.pag = true; erro(''); }); });
 $('quem').addEventListener('click', e => { const b = e.target.closest('button'); escolhe('quem', b, () => { state.form.quem = b.dataset.v; state.form.ok.quem = true; }); });
-$('valor').addEventListener('input', e => { state.form.valor = e.target.value; erroValor(''); $('salvar').textContent = state.edit ? 'Salvar alteração' : (num(state.form.valor) > 0 ? 'Lançar ' + brl.format(num(state.form.valor)) : 'Lançar'); });
+$('valor').addEventListener('input', e => { state.form.valor = e.target.value; erroValor(''); atualizaCancelar(); $('salvar').textContent = state.edit ? 'Salvar alteração' : (num(state.form.valor) > 0 ? 'Lançar ' + brl.format(num(state.form.valor)) : 'Lançar'); });
 function continuar() {
   const f = state.form;
   if (!(num(f.valor) > 0)) { erroValor('Digite o valor.'); $('valor').focus(); return; }
@@ -566,9 +582,10 @@ $('fluxo').addEventListener('click', e => {
   if (p === 'valor') { const i = $('valor'); i.focus(); try { i.setSelectionRange(0, i.value.length); } catch (_) {} }
 });
 $('data').addEventListener('input', e => { state.form.data = e.target.value; });
-$('nota').addEventListener('input', e => { state.form.nota = e.target.value; });
+$('nota').addEventListener('input', e => { state.form.nota = e.target.value; atualizaCancelar(); });
 $('salvar').addEventListener('click', salvar);
-$('cancelar').addEventListener('click', () => { state.edit = null; state.form = novoForm(state.form.aba); erro(''); erroValor(''); renderForm(); mostraPasso(); });
+$('cancelar').addEventListener('click', cancelarLanc);
+$('fcancel').addEventListener('click', cancelarLanc);
 
 /* Confirmação animada (círculo verde com ✓ no meio da tela) */
 let hudT = null;
