@@ -224,7 +224,7 @@ main[hidden]{display:none!important}
 .orc .l2 b.neg{color:light-dark(#c62828,#ff7b7b)}
 .orc{list-style:none;margin:0;padding:0}
 .orc li+li{border-top:1px solid var(--line)}
-.orc button{width:100%;text-align:left;border:0;background:none;padding:12px 2px;display:grid;gap:2px;color:var(--ink)}
+.orc .orow{width:100%;text-align:left;border:0;background:none;padding:12px 2px;display:grid;gap:2px;color:var(--ink)}
 .orc .l1{display:flex;flex-wrap:wrap;justify-content:space-between;gap:2px 10px;align-items:baseline}
 .orc .l1 b{font-size:16px}
 .orc .l1 .ext{font-size:13px;color:var(--mut);white-space:nowrap}
@@ -232,6 +232,12 @@ main[hidden]{display:none!important}
 .gtit{display:flex;justify-content:space-between;align-items:center;gap:12px}
 .gval{display:grid;justify-items:end;font-size:18px;white-space:nowrap;line-height:1.15}
 .gval small{font-size:12px;font-weight:700;opacity:.8}
+.lapis{width:15px;height:15px;vertical-align:-2px;margin-left:6px;color:var(--mut)}
+.orc li.sel{background:var(--soft);border-radius:12px;margin:0 -8px;padding:0 8px}
+.orc li.sel,.orc li.sel+li{border-top-color:transparent}
+.onome{display:grid;gap:6px;font-size:14px;font-weight:700;color:var(--mut)}
+.onome[hidden]{display:none}
+.onome input{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;padding:0 12px;font-size:17px;font-weight:400;color:var(--ink);width:100%}
 .orc .mes{font-size:12px;background:light-dark(#fff3cd,#4a3b00);color:light-dark(#6b4e00,#ffe08a);border-radius:99px;padding:1px 7px;margin-left:6px;font-weight:700}
 .ed{position:fixed;inset:0;background:rgba(0,10,40,.55);display:grid;align-items:end;justify-items:center;padding:16px}
 .ed[hidden]{display:none}
@@ -286,7 +292,8 @@ main[hidden]{display:none!important}
 </main>
 <div class="ed" id="oed" hidden role="dialog" aria-modal="true" aria-labelledby="oedt">
   <div>
-    <h2 id="oedt">Orçamento</h2>
+    <h2 id="oedt">Editar categoria</h2>
+    <label class="onome" id="onomel">Nome<input id="onome" maxlength="30" autocomplete="off" enterkeyhint="next"></label>
     <p id="oedp"></p>
     <label class="money" style="margin-top:4px"><span>R$</span><input id="oval" inputmode="decimal" autocomplete="off" aria-label="Valor do orçamento"></label>
     <div class="seg" id="oesc" role="group" aria-label="Vale para"></div>
@@ -391,6 +398,6 @@ main[hidden]{display:none!important}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=14"></script>
+<script type="module" src="./app.js?v=15"></script>
 </body>
 </html>

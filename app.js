@@ -276,13 +276,19 @@ function calcGastos(mes) {
   }
   return G;
 }
-function linhaOrc(g, cat, o, gasto, editavel) {
+const LAPIS = '<svg class="lapis" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20h4L19 9l-4-4L4 16v4zM14 6l4 4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+const ehBalde = cat => cat === 'Outros Casal' || cat === 'Outros Individual';
+let orcSel = null, orcSelDel = false;
+function linhaOrc(g, cat, o, gasto) {
   const passou = gasto > o.v + 0.004, pct = o.v > 0 ? Math.min(100, gasto / o.v * 100) : (gasto > 0 ? 100 : 0);
   const cls = passou ? 'passou' : pct >= 85 ? 'alto' : '';
-  return `<li><button type="button" data-g="${esc(g)}" data-cat="${esc(cat)}" data-ed="${editavel ? 1 : 0}">` +
-    `<span class="l1"><b>${esc(cat)}${o.mes ? '<span class="mes">só este mês</span>' : ''}</b></span>` +
+  const aberto = orcSel === g + '|' + cat;
+  return `<li class="${aberto ? 'sel' : ''}"><button type="button" class="orow" data-g="${esc(g)}" data-cat="${esc(cat)}" aria-expanded="${aberto}">` +
+    `<span class="l1"><b>${esc(cat)}${LAPIS}${o.mes ? '<span class="mes">só este mês</span>' : ''}</b></span>` +
     `<span class="barra"><i class="${cls}" style="width:${pct.toFixed(1)}%"></i></span>` +
-    `<span class="l2">Gasto <b class="${passou ? 'neg' : ''}">${esc(brl.format(zero(gasto)))}</b> de ${esc(brl.format(o.v))}</span></button></li>`;
+    `<span class="l2">Gasto <b class="${passou ? 'neg' : ''}">${esc(brl.format(zero(gasto)))}</b> de ${esc(brl.format(o.v))}</span></button>` +
+    (aberto ? `<div class="lacoes"><button type="button" class="led" data-lin="editar" data-g="${esc(g)}" data-c="${esc(cat)}">Editar</button>` +
+      (ehBalde(cat) ? '' : `<button type="button" class="lex${orcSelDel ? ' conf' : ''}" data-lin="excluir" data-g="${esc(g)}" data-c="${esc(cat)}">${orcSelDel ? 'Toque de novo para excluir' : 'Excluir'}</button>`) + `</div>` : '') + `</li>`;
 }
 let gid = 0;
 const grupo = (titulo, corpo, orcado) => { const id = 'gt' + (++gid); return `<section class="card" aria-labelledby="${id}"><h3 class="gtit" id="${id}"><span>${esc(titulo)}</span><span class="gval"><small>Orçado</small>${esc(brl.format(orcado))}</span></h3>${corpo}</section>`; };
@@ -297,13 +303,13 @@ function renderOrcamento(forcar) {
     (lis ? `<ul class="orc">${lis}</ul>` : '<p class="nota">Nenhuma categoria ainda.</p>') +
     (ed ? '' : `<div class="edfoot"><button type="button" class="lnk" data-acao="editar" data-key="${esc(key)}">Editar categorias</button></div>`), orcado);
   if (V === 'Casal') {
-    const lis = ordem('casal').map(cat => { const o = orcEf('casal', cat), g = G.casal[cat] || 0; tO += o.v; tG += g; return linhaOrc('casal', cat, o, g, true); }).join('');
+    const lis = ordem('casal').map(cat => { const o = orcEf('casal', cat), g = G.casal[cat] || 0; tO += o.v; tG += g; return linhaOrc('casal', cat, o, g); }).join('');
     html = bloco('Despesas do casal', 'casal', lis, tO);
   } else {
     let tC = 0;
-    const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; tC += o.v; return linhaOrc('casal', cat, o, g, false); }).join('');
+    const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; tC += o.v; return linhaOrc('casal', cat, o, g); }).join('');
     let tI = 0;
-    const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; tI += o.v; return linhaOrc(V, cat, o, g, true); }).join('');
+    const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; tI += o.v; return linhaOrc(V, cat, o, g); }).join('');
     html = bloco('Individual', V, lisI, tI) + bloco('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), 'casal', lisC, tC);
   }
   if (!ed || forcar) $('ogrupos').innerHTML = html;
@@ -314,7 +320,7 @@ function renderOrcamento(forcar) {
   const pct = tO > 0 ? Math.min(100, tG / tO * 100) : 0;
   $('obar').style.width = pct.toFixed(1) + '%'; $('obar').className = tG > tO + 0.004 ? 'passou' : pct >= 85 ? 'alto' : '';
 }
-$('ovisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.ovisao = b.dataset.v; ed = null; renderOrcamento(true); });
+$('ovisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.ovisao = b.dataset.v; ed = null; orcSel = null; orcSelDel = false; renderOrcamento(true); });
 const oed = { g: null, cat: null, esc: 'mes', btn: null };
 function fecharOed() { $('oed').hidden = true; if (oed.btn && oed.btn.isConnected) oed.btn.focus(); else { const b = $('ogrupos').querySelector(`button[data-g="${CSS.escape(oed.g || '')}"][data-cat="${CSS.escape(oed.cat || '')}"]`); if (b) b.focus(); } }
 document.addEventListener('keydown', e => {
@@ -325,19 +331,40 @@ document.addEventListener('keydown', e => {
   else if (!$('conta').hidden) $('conta').hidden = true;
 });
 $('ogrupos').addEventListener('click', e => {
+  const lin = e.target.closest('button[data-lin]');
+  if (lin) {
+    const g = lin.dataset.g, cat = lin.dataset.c;
+    if (lin.dataset.lin === 'editar') { orcSel = null; orcSelDel = false; renderOrcamento(true); abrirOed(g, cat); return; }
+    if (!orcSelDel) { orcSelDel = true; renderOrcamento(true); return; }
+    const nomes = gruposCats()[g].filter(c => c !== cat);
+    aplicarCategorias(g, nomes, new Map());
+    orcSel = null; orcSelDel = false;
+    toast('Categoria ' + cat + ' excluída');
+    renderOrcamento(true); renderForm();
+    return;
+  }
   const b = e.target.closest('button[data-cat]'); if (!b) return;
-  if (b.dataset.ed !== '1') { toast('A parte de cada um sai do total do casal. Mude na visão Casal.'); return; }
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
-  oed.g = b.dataset.g; oed.cat = b.dataset.cat;
-  const o = orcEf(oed.g, oed.cat); oed.esc = 'mes';
-  $('oedt').textContent = oed.cat + (oed.g === 'casal' ? ' (total do casal)' : ' · ' + oed.g);
+  const id = b.dataset.g + '|' + b.dataset.cat;
+  orcSel = orcSel === id ? null : id; orcSelDel = false;
+  renderOrcamento(true);
+});
+function abrirOed(g, cat) {
+  oed.g = g; oed.cat = cat; oed.esc = 'mes';
+  const o = orcEf(g, cat); oed.v0 = o.v; oed.mes0 = o.mes;
+  const balde = ehBalde(cat);
+  $('oedt').textContent = balde ? cat : 'Editar categoria';
+  $('onomel').hidden = balde; $('onome').value = cat;
   const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
-  $('oedp').textContent = o.mes ? 'Em ' + mesNome + ' vale ' + brl.format(o.v) + ' só neste mês. O padrão dos outros meses é ' + brl.format(valPadrao(oed.g, oed.cat)) + '.' : 'Vale ' + brl.format(o.v) + ' em todos os meses (padrão).';
-  oed.btn = b;
+  $('oedp').textContent = (g === 'casal' ? 'Orçamento total do casal. ' : 'Orçamento. ') + (o.mes
+    ? 'Em ' + mesNome + ' vale ' + brl.format(o.v) + ' só neste mês; o padrão dos outros meses é ' + brl.format(valPadrao(g, cat)) + '.'
+    : 'Vale ' + brl.format(o.v) + ' em todos os meses (padrão).');
+  oed.btn = null;
   $('oval').value = String(o.v).replace('.', ',');
   $('opadrao').hidden = !o.mes; $('oerr').hidden = true;
-  renderOesc(); $('oed').hidden = false; $('oval').focus(); $('oval').select();
-});
+  renderOesc(); $('oed').hidden = false;
+  if (balde) { $('oval').focus(); $('oval').select(); } else $('onome').focus();
+}
 function renderOesc() {
   const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
   $('oesc').innerHTML = `<button type="button" data-v="mes" aria-pressed="${oed.esc === 'mes'}">Só em ${esc(mesNome)}</button><button type="button" data-v="todos" aria-pressed="${oed.esc === 'todos'}">Todos os meses</button>`;
@@ -346,6 +373,7 @@ $('oesc').addEventListener('click', e => { const b = e.target.closest('button');
 $('ocancel').addEventListener('click', fecharOed);
 $('oed').addEventListener('click', e => { if (e.target === $('oed')) fecharOed(); });
 $('oval').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvarOrc(); } });
+$('onome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('oval').focus(); $('oval').select(); } });
 $('osalvar').addEventListener('click', salvarOrc);
 $('opadrao').addEventListener('click', () => {
   grava(deleteDoc(orcRef(state.mes, oed.g, oed.cat)));
@@ -353,18 +381,35 @@ $('opadrao').addEventListener('click', () => {
 });
 function salvarOrc() {
   const v = num($('oval').value);
-  if (!(v >= 0)) { $('oerr').textContent = 'Digite um valor.'; $('oerr').hidden = false; return; }
+  const erroOed = t => { $('oerr').textContent = t; $('oerr').hidden = false; };
+  if (!(v >= 0)) return erroOed('Digite um valor.');
   const val = Math.round(v * 100) / 100;
-  const base = { g: oed.g, cat: oed.cat, valor: val, por: me || '', atualizado: new Date().toISOString() };
-  if (oed.esc === 'todos') {
-    grava(setDoc(orcRef('padrao', oed.g, oed.cat), { escopo: 'padrao', ...base }));
-    if (orcEf(oed.g, oed.cat).mes) grava(deleteDoc(orcRef(state.mes, oed.g, oed.cat)));
-    toast(oed.cat + ': ' + brl.format(val) + ' em todos os meses');
-  } else {
-    grava(setDoc(orcRef(state.mes, oed.g, oed.cat), { escopo: state.mes, ...base }));
-    toast(oed.cat + ': ' + brl.format(val) + ' só em ' + nomeMes(state.mes).split(' ')[0].toLowerCase());
+  let cat = oed.cat, renomeou = false;
+  if (!ehBalde(cat)) {
+    const novo = limpaNome($('onome').value);
+    if (!novo) return erroOed('Digite o nome da categoria.');
+    if (novo !== cat) {
+      const nomes = gruposCats()[oed.g].map(c => c === cat ? novo : c);
+      const erroNomes = checarNomes(oed.g, nomes);
+      if (erroNomes) return erroOed(erroNomes);
+      aplicarCategorias(oed.g, nomes, new Map([[cat, novo]]));
+      cat = novo; renomeou = true;
+    }
   }
+  const mudouValor = Math.abs(val - oed.v0) > 0.004 || (oed.esc === 'todos' && oed.mes0);
+  if (mudouValor) {
+    const base = { g: oed.g, cat, valor: val, por: me || '', atualizado: new Date().toISOString() };
+    if (oed.esc === 'todos') {
+      grava(setDoc(orcRef('padrao', oed.g, cat), { escopo: 'padrao', ...base }));
+      if (oed.mes0) grava(deleteDoc(orcRef(state.mes, oed.g, cat)));
+    } else grava(setDoc(orcRef(state.mes, oed.g, cat), { escopo: state.mes, ...base }));
+  }
+  const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
+  toast(renomeou && !mudouValor ? 'Categoria renomeada para ' + cat
+    : cat + ': ' + brl.format(val) + (oed.esc === 'todos' ? ' em todos os meses' : ' só em ' + mesNome));
+  oed.cat = cat;
   fecharOed();
+  if (renomeou) { renderOrcamento(true); renderForm(); }
 }
 
 /* ---------- views ---------- */
@@ -516,6 +561,7 @@ function gruposCats() {
 }
 function iniciarEdicao(key) {
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+  orcSel = null; orcSelDel = false;
   const g = gruposCats();
   const lista = ordem(key).filter(c => g[key].includes(c));
   for (const c of g[key]) if (!lista.includes(c)) lista.push(c);
@@ -542,19 +588,30 @@ function adicionarItem() {
   renderOrcamento(true);
   setTimeout(() => { const i = $('ednovo'); if (i) i.focus(); }, 30);
 }
+function checarNomes(key, nomes) {
+  if (nomes.some(n => !n)) return 'Tem uma categoria sem nome.';
+  for (let a = 0; a < nomes.length; a++) for (let b = a + 1; b < nomes.length; b++) if (mesmoNome(nomes[a], nomes[b])) return nomes[a] + ' aparece duas vezes.';
+  const g = gruposCats();
+  const outros = key === 'casal' ? [...g.Alex, ...g.Mari] : g.casal;
+  for (const n of nomes) {
+    if (['Outros Casal', 'Outros Individual'].some(c => mesmoNome(c, n))) return n + ' é um nome usado pelo orçamento. Escolha outro.';
+    if (outros.some(c => mesmoNome(c, n))) return n + (key === 'casal' ? ' já existe como categoria individual.' : ' já existe nas categorias do casal.');
+  }
+  return '';
+}
 function salvarEdicao() {
   const key = ed.key;
   const vivos = ed.itens.filter(it => !it.del).map(it => ({ orig: it.orig, nome: limpaNome(it.nome) }));
-  if (vivos.some(it => !it.nome)) return erroEd('Tem uma categoria sem nome.');
-  for (let a = 0; a < vivos.length; a++) for (let b = a + 1; b < vivos.length; b++) if (mesmoNome(vivos[a].nome, vivos[b].nome)) return erroEd(vivos[a].nome + ' aparece duas vezes.');
-  const g = gruposCats();
-  const outros = key === 'casal' ? [...g.Alex, ...g.Mari] : g.casal;
-  for (const it of vivos) {
-    if (['Outros Casal', 'Outros Individual'].some(c => mesmoNome(c, it.nome))) return erroEd(it.nome + ' é um nome usado pelo orçamento. Escolha outro.');
-    if (outros.some(c => mesmoNome(c, it.nome))) return erroEd(it.nome + (key === 'casal' ? ' já existe como categoria individual.' : ' já existe nas categorias do casal.'));
-  }
-  const ren = new Map(vivos.filter(it => it.orig && it.orig !== it.nome).map(it => [it.orig, it.nome]));
   const nomes = vivos.map(it => it.nome);
+  const erroNomes = checarNomes(key, nomes);
+  if (erroNomes) return erroEd(erroNomes);
+  aplicarCategorias(key, nomes, new Map(vivos.filter(it => it.orig && it.orig !== it.nome).map(it => [it.orig, it.nome])));
+  ed = null;
+  toast('Categorias salvas');
+  renderOrcamento(true); renderForm();
+}
+function aplicarCategorias(key, nomes, ren) {
+  const g = gruposCats();
   g[key] = nomes;
   const base = listasDoc ? JSON.parse(JSON.stringify(listasDoc)) : { listas: {}, cartoes: CARTOES, cores: COR, gradientes: GRAD, orcCats: ORC_CATS };
   base.listas = base.listas || {};
@@ -596,9 +653,6 @@ function salvarEdicao() {
   }
   if (ren.has(state.form.cat)) state.form.cat = ren.get(state.form.cat);
   else if (state.form.cat && ![...g.casal, ...g.Alex, ...g.Mari].includes(state.form.cat)) state.form.cat = '';
-  ed = null;
-  toast('Categorias salvas');
-  renderOrcamento(true); renderForm();
 }
 $('ogrupos').addEventListener('click', e => {
   const b = e.target.closest('button[data-acao]'); if (!b) return;
