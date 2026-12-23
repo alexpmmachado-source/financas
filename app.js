@@ -375,7 +375,13 @@ function abrirOed(g, cat) {
   $('oval').value = String(o.v).replace('.', ',');
   $('opadrao').hidden = !o.mes; $('oerr').hidden = true;
   renderOesc(); $('oed').hidden = false;
-  $('oval').focus(); $('oval').select();
+  focaValor();
+}
+// Põe o cursor no valor já selecionado (digitar substitui). setSelectionRange é o que funciona no iPhone.
+function focaValor() {
+  const i = $('oval'); i.focus();
+  const sel = () => { try { i.setSelectionRange(0, i.value.length); } catch (_) { i.select(); } };
+  sel(); setTimeout(() => { if (document.activeElement === i) sel(); }, 40);
 }
 function renderOesc() {
   const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
@@ -385,7 +391,7 @@ $('oesc').addEventListener('click', e => { const b = e.target.closest('button');
 $('ocancel').addEventListener('click', fecharOed);
 $('oed').addEventListener('click', e => { if (e.target === $('oed')) fecharOed(); });
 $('oval').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvarOrc(); } });
-$('onome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); $('oval').focus(); $('oval').select(); } });
+$('onome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); focaValor(); } });
 $('oed').addEventListener('transitionend', () => mostraCampo(document.activeElement));
 $('osalvar').addEventListener('click', salvarOrc);
 $('opadrao').addEventListener('click', () => {
