@@ -27,6 +27,9 @@ const QUEM_PADRAO = { Casal: 'Os dois', Alex: 'Alex', Mari: 'Mari' };
 let LISTAS = { Casal: { quem: 'Os dois', cats: [], pags: [] }, Alex: { quem: 'Alex', cats: [], pags: [] }, Mari: { quem: 'Mari', cats: [], pags: [] } };
 let COR = {}, CARTOES = [], GRAD = {}, ORC_CATS = { casal: [], Alex: [], Mari: [] }, PESSOAS = {};
 let pessoasCarregadas = false, listasDoc = null;
+let CAIXINHAS = { Casal: [], Alex: [], Mari: [] }, cxLoaded = false;
+const movs = new Map();
+const cx = { visao: null, aberta: null, form: null, del: null, edit: null };
 const corPag = p => COR[p] || (String(p).startsWith('Pagar') ? '#c62828' : '#607d8b');
 const fgPag = p => p === 'Resgatar' ? '#14161a' : '#fff';
 const gradCartao = c => GRAD[c] || 'linear-gradient(180deg,#90a4ae,#37474f 55%,#546e7a)';
@@ -173,8 +176,15 @@ function calcGastos(mes) {
   const casalCats = ordem('casal').filter(c => c !== 'Outros Casal');
   const sg = r => r.pagamento === 'Resgatar' ? -1 : 1, val = r => Number(r.valor) || 0, q = r => r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
   const G = { casal: {}, Alex: {}, Mari: {} };
+  const cxMes = (dono, nome) => {
+    if (!(CAIXINHAS[dono] || []).includes(nome)) return 0;
+    let x = 0;
+    for (const m of movs.values()) if (m.dono === dono && m.caixinha === nome && String(m.data).slice(0, 7) === mes) { if (m.tipo === 'Guardei') x += Number(m.valor) || 0; else if (m.tipo === 'Resgatei') x -= Number(m.valor) || 0; }
+    return x;
+  };
   for (const cat of casalCats) {
-    let all = 0, dois = 0; const meu = { Alex: 0, Mari: 0 };
+    const cxv = cxMes('Casal', cat);
+    let all = cxv, dois = cxv; const meu = { Alex: 0, Mari: 0 };
     for (const r of list) if (r.categoria === cat) { const x = sg(r) * val(r); all += x; const w = q(r); if (w === 'Os dois') dois += x; else if (w in meu) meu[w] += x; }
     G.casal[cat] = all; G.Alex[cat] = meu.Alex + share('Alex', cat) * dois; G.Mari[cat] = meu.Mari + share('Mari', cat) * dois;
   }
@@ -184,7 +194,7 @@ function calcGastos(mes) {
   for (const P of ['Alex', 'Mari']) {
     const O = P === 'Alex' ? 'Mari' : 'Alex', dele = r => (r.aba === P && q(r) !== O) || (r.aba === O && q(r) === P);
     const ind = ordem(P).filter(c => c !== 'Outros Individual');
-    for (const cat of ind) { let x = 0; for (const r of list) if (r.categoria === cat && dele(r)) x += sg(r) * val(r); G[P][cat] = x; }
+    for (const cat of ind) { let x = cxMes(P, cat); for (const r of list) if (r.categoria === cat && dele(r)) x += sg(r) * val(r); G[P][cat] = x; }
     if (ordem(P).includes('Outros Individual')) {
       const excl = new Set([...ind, ...casalCats]); let x = 0;
       for (const r of list) { const pg = String(r.pagamento); if (pg === 'Entrada' || pg === 'Acerto' || pg.startsWith('Pagar')) continue; if (dele(r) && !excl.has(r.categoria)) x += val(r); }
@@ -238,6 +248,7 @@ document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('oed').hidden) fecharOed();
   else if (ed) { ed = null; renderOrcamento(true); }
+  else if (cx.edit) { cx.edit = null; renderCaixinhas(true); }
   else if (!$('conta').hidden) $('conta').hidden = true;
 });
 $('ogrupos').addEventListener('click', e => {
@@ -285,13 +296,14 @@ function salvarOrc() {
 
 /* ---------- views ---------- */
 function renderView() {
-  const v = location.hash === '#faturas' ? 'faturas' : location.hash === '#orcamento' ? 'orcamento' : 'lancar';
-  for (const k of ['lancar', 'faturas', 'orcamento']) { $('v-' + k).hidden = v !== k; $('t-' + k).setAttribute('aria-current', v === k ? 'page' : 'false'); }
+  const v = ({ '#faturas': 'faturas', '#orcamento': 'orcamento', '#caixinhas': 'caixinhas' })[location.hash] || 'lancar';
+  for (const k of ['lancar', 'faturas', 'orcamento', 'caixinhas']) { $('v-' + k).hidden = v !== k; $('t-' + k).setAttribute('aria-current', v === k ? 'page' : 'false'); }
   if (v === 'faturas') renderFaturas();
   if (v === 'orcamento') renderOrcamento();
+  if (v === 'caixinhas') renderCaixinhas(true);
 }
 addEventListener('hashchange', renderView);
-function renderAll() { renderTopo(); renderForm(); renderLista(); renderFaturas(); renderOrcamento(); renderView(); }
+function renderAll() { renderTopo(); renderForm(); renderLista(); renderFaturas(); renderOrcamento(); renderCaixinhas(); renderView(); }
 function status(t) { $('status').textContent = t; }
 function atualizaStatus() {
   let t = '';
@@ -489,6 +501,12 @@ function salvarEdicao() {
     for (const [id, d] of orcDocs) {
       if (d && d.g === key && ren.has(d.cat)) { const nn = ren.get(d.cat); ops.push(['set', orcRef(d.escopo, key, nn), { ...d, cat: nn }]); ops.push(['del', doc(fs, 'orcamentos', id)]); }
     }
+    const dono = key === 'casal' ? 'Casal' : key;
+    const cxLista = CAIXINHAS[dono] || [];
+    if (cxLista.some(c => ren.has(c))) {
+      ops.push(['set', doc(fs, 'config', 'caixinhas'), { ...CAIXINHAS, [dono]: cxLista.map(c => ren.get(c) || c) }]);
+      for (const m of movs.values()) if (m.dono === dono && ren.has(m.caixinha)) { const { id, ...resto } = m; ops.push(['set', doc(fs, 'movimentos', id), { ...resto, caixinha: ren.get(m.caixinha) }]); }
+    }
     if (key === 'casal') {
       const cats = { ...(divisao.categorias || {}) }; let mudou = false;
       for (const [a, b] of ren) if (a in cats) { cats[b] = cats[a]; delete cats[a]; mudou = true; }
@@ -526,6 +544,129 @@ $('ogrupos').addEventListener('keydown', e => {
   if (!ed || e.key !== 'Enter') return;
   if (e.target.id === 'ednovo') { e.preventDefault(); adicionarItem(); }
   else if (e.target.dataset.i != null) { e.preventDefault(); e.target.blur(); }
+});
+
+/* ---------- caixinhas ---------- */
+const TIPOS_CX = ['Guardei', 'Resgatei', 'Rendeu', 'Saldo inicial'];
+const donoNome = d => d === 'Casal' ? 'do casal' : d === 'Alex' ? 'do Alex' : 'da Mari';
+function saldoCx(dono, nome) {
+  let saldo = 0; const itens = [];
+  for (const m of movs.values()) {
+    if (m.dono !== dono || m.caixinha !== nome) continue;
+    const v = (m.tipo === 'Resgatei' ? -1 : 1) * (Number(m.valor) || 0);
+    saldo += v; itens.push({ id: m.id, tipo: m.tipo, data: m.data, nota: m.nota, valor: v, criado: m.criado || 0, manual: true });
+  }
+  for (const r of rows.values()) {
+    if (r.categoria !== nome || (r.pagamento !== 'Guardar' && r.pagamento !== 'Resgatar')) continue;
+    let w = 0;
+    if (dono === 'Casal' || r.aba === dono) w = 1;
+    else if (r.aba === 'Casal') { const q = r.quem || 'Os dois'; w = q === dono ? 1 : q === 'Os dois' ? share(dono, nome) : 0; }
+    if (!w) continue;
+    const v = (r.pagamento === 'Guardar' ? 1 : -1) * (Number(r.valor) || 0) * w;
+    saldo += v; itens.push({ tipo: r.pagamento === 'Guardar' ? 'Guardei' : 'Resgatei', data: r.data, nota: r.nota, valor: v, criado: r.criado || 0, lanc: true });
+  }
+  return { saldo, itens };
+}
+function detalheCx(nome, itens) {
+  const f = cx.form;
+  const lista = itens.slice().sort((a, b) => String(b.data).localeCompare(String(a.data)) || b.criado - a.criado).map(it =>
+    `<li><span class="cxd">${esc(String(it.data).slice(8))}/${esc(String(it.data).slice(5, 7))}</span>` +
+    `<span class="cxn">${esc(it.tipo)}${it.nota ? ' · ' + esc(it.nota) : ''}${it.lanc ? '<i class="cxtag">lançamento</i>' : ''}</span>` +
+    `<b class="${it.valor < 0 ? 'neg' : ''}">${it.valor < 0 ? '− ' : '+ '}${esc(brl.format(Math.abs(it.valor)))}</b>` +
+    (it.manual ? `<button type="button" class="cxdel${cx.del === it.id ? ' conf' : ''}" data-del="${esc(it.id)}" aria-label="${cx.del === it.id ? 'Confirmar: apagar movimento' : 'Apagar movimento'}">${cx.del === it.id ? 'Apagar' : '×'}</button>` : '<span></span>') + `</li>`).join('');
+  return `<div class="cxdet">` +
+    `<div class="chips cxtipos" role="group" aria-label="Movimento">${TIPOS_CX.map(t => `<button type="button" data-tipo="${t}" aria-pressed="${f.tipo === t}">${t}</button>`).join('')}</div>` +
+    `<label class="money"><span>R$</span><input id="cxvalor" inputmode="decimal" enterkeyhint="done" placeholder="0,00" autocomplete="off" aria-label="Valor" value="${esc(f.valor)}"></label>` +
+    `<div class="two"><label>Data<input type="date" id="cxdata" value="${esc(f.data)}"></label><label>Anotação<input id="cxnota" autocomplete="off" placeholder="Opcional" value="${esc(f.nota)}"></label></div>` +
+    `<div class="actions"><button class="primary" type="button" data-acao="cxsalvar">Salvar movimento</button></div>` +
+    (lista ? `<p class="lbl">Movimentos</p><ul class="cxmov">${lista}</ul>` : '<p class="nota">Nenhum movimento ainda.</p>') + `</div>`;
+}
+function corpoEdicaoCx(dono) {
+  const e = cx.edit, g = gruposCats();
+  const usadas = e.itens.filter(it => !it.del).map(it => it.nome);
+  const livres = (dono === 'Casal' ? g.casal : g[dono]).filter(c => !usadas.includes(c));
+  const linhas = e.itens.map((it, i) => it.del
+    ? `<li class="edel"><s>${esc(it.nome)}</s><button type="button" data-acao="cxdesfazer" data-i="${i}">Desfazer</button></li>`
+    : `<li><span>${esc(it.nome)}${it.nova ? ' <i class="cxtag">nova</i>' : ''}</span><button type="button" data-acao="cxexcluir" data-i="${i}">Excluir</button></li>`).join('');
+  return `<div class="cedit">${linhas ? `<ul class="cedl">${linhas}</ul>` : '<p class="nota">Nenhuma caixinha ainda.</p>'}` +
+    `<div class="cxadd"><p class="lbl">Adicionar caixinha</p>${livres.length ? `<div class="chips">${livres.map(c => `<button type="button" data-add="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>` : '<p class="nota" style="margin:0">Todas as categorias já viraram caixinha.</p>'}</div>` +
+    `<p class="nota">Cada caixinha usa o nome de uma categoria ${donoNome(dono)}. Para criar uma com outro nome, crie antes a categoria no Orçamento. Excluir tira a caixinha da lista, mas os movimentos ficam guardados.</p>` +
+    `<div class="edbar"><button type="button" data-acao="cxcancelar">Cancelar</button><button type="button" class="primary" data-acao="cxsalvarlista">Salvar</button></div></div>`;
+}
+function renderCaixinhas(forcar) {
+  const V = cx.visao || me || 'Casal';
+  $('cxvisao').innerHTML = segHTML(ABAS, V);
+  if (!cxLoaded) { $('cxtot').textContent = '–'; $('cxgrupos').innerHTML = '<section class="card"><p class="vazio">Carregando caixinhas…</p></section>'; return; }
+  const nomes = CAIXINHAS[V] || [];
+  let total = 0;
+  const lis = nomes.map(n => {
+    const { saldo, itens } = saldoCx(V, n); total += saldo;
+    const aberta = !cx.edit && cx.aberta === V + '|' + n;
+    return `<li><button type="button" class="cxrow" data-cx="${esc(n)}" aria-expanded="${aberta}"><b>${esc(n)}</b><span class="${saldo < -0.004 ? 'neg' : ''}">${esc(brl.format(zero(saldo)))}</span></button>${aberta ? detalheCx(n, itens) : ''}</li>`;
+  }).join('');
+  $('cxtot').textContent = brl.format(zero(total)); $('cxtot').className = total < -0.004 ? 'neg' : '';
+  const foco = document.activeElement;
+  if (!forcar && foco && foco.tagName === 'INPUT' && $('cxgrupos').contains(foco)) return;
+  const corpo = cx.edit && cx.edit.dono === V ? corpoEdicaoCx(V)
+    : (lis ? `<ul class="cxl">${lis}</ul>` : '<p class="nota">Nenhuma caixinha ainda. Toque em "Editar caixinhas" para criar.</p>') +
+      `<div class="edfoot"><button type="button" class="lnk" data-acao="cxeditar">Editar caixinhas</button></div>`;
+  $('cxgrupos').innerHTML = `<section class="card" aria-labelledby="cxgt"><h3 class="gtit" id="cxgt"><span>Caixinhas ${esc(donoNome(V))}</span></h3>${corpo}</section>`;
+}
+$('cxvisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cx.visao = b.dataset.v; cx.aberta = null; cx.edit = null; cx.del = null; renderCaixinhas(true); });
+function salvarMov(dono, nome) {
+  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+  const f = cx.form, v = num(f.valor);
+  if (!(v > 0)) { toast('Digite o valor.'); const i = $('cxvalor'); if (i) i.focus(); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(f.data)) { toast('Escolha a data.'); return; }
+  const d = { dono, caixinha: nome, tipo: f.tipo, valor: Math.round(v * 100) / 100, data: f.data, mes: f.data.slice(0, 7), nota: f.nota.trim(), pessoa: me || '', criado: Date.now() };
+  grava(setDoc(doc(collection(fs, 'movimentos')), d));
+  toast(f.tipo + ' ' + brl.format(d.valor) + ' · ' + nome + (navigator.onLine ? '' : ' (sobe quando a internet voltar)'));
+  cx.form = { tipo: f.tipo, valor: '', data: f.data, nota: '' };
+  renderCaixinhas(true);
+}
+$('cxgrupos').addEventListener('click', e => {
+  const V = cx.visao || me || 'Casal';
+  const row = e.target.closest('.cxrow');
+  if (row) {
+    const id = V + '|' + row.dataset.cx;
+    cx.aberta = cx.aberta === id ? null : id; cx.del = null;
+    cx.form = { tipo: 'Guardei', valor: '', data: hoje(), nota: '' };
+    renderCaixinhas(true); return;
+  }
+  const b = e.target.closest('button'); if (!b) return;
+  const aberta = cx.aberta && cx.aberta.startsWith(V + '|') ? cx.aberta.slice(V.length + 1) : null;
+  if (b.dataset.tipo) { cx.form.tipo = b.dataset.tipo; renderCaixinhas(true); return; }
+  if (b.dataset.del) {
+    if (cx.del !== b.dataset.del) { cx.del = b.dataset.del; renderCaixinhas(true); return; }
+    grava(deleteDoc(doc(fs, 'movimentos', b.dataset.del))); cx.del = null; toast('Movimento apagado'); return;
+  }
+  if (b.dataset.add) { cx.edit.itens.push({ nome: b.dataset.add, del: false, nova: true }); renderCaixinhas(true); return; }
+  const acao = b.dataset.acao, i = Number(b.dataset.i);
+  if (acao === 'cxsalvar' && aberta) salvarMov(V, aberta);
+  else if (acao === 'cxeditar') {
+    if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+    cx.edit = { dono: V, itens: (CAIXINHAS[V] || []).map(n => ({ nome: n, del: false })) }; cx.aberta = null; renderCaixinhas(true);
+  }
+  else if (acao === 'cxexcluir') { const it = cx.edit.itens[i]; if (it.nova) cx.edit.itens.splice(i, 1); else it.del = true; renderCaixinhas(true); }
+  else if (acao === 'cxdesfazer') { cx.edit.itens[i].del = false; renderCaixinhas(true); }
+  else if (acao === 'cxcancelar') { cx.edit = null; renderCaixinhas(true); }
+  else if (acao === 'cxsalvarlista') {
+    const lista = cx.edit.itens.filter(it => !it.del).map(it => it.nome);
+    grava(setDoc(doc(fs, 'config', 'caixinhas'), { ...CAIXINHAS, [cx.edit.dono]: lista }));
+    cx.edit = null; toast('Caixinhas salvas'); renderCaixinhas(true);
+  }
+});
+$('cxgrupos').addEventListener('input', e => {
+  if (!cx.form) return;
+  if (e.target.id === 'cxvalor') cx.form.valor = e.target.value;
+  else if (e.target.id === 'cxdata') cx.form.data = e.target.value;
+  else if (e.target.id === 'cxnota') cx.form.nota = e.target.value;
+});
+$('cxgrupos').addEventListener('keydown', e => {
+  if (e.key !== 'Enter' || !(e.target.id === 'cxvalor' || e.target.id === 'cxnota')) return;
+  e.preventDefault();
+  const V = cx.visao || me || 'Casal';
+  if (cx.aberta && cx.aberta.startsWith(V + '|')) salvarMov(V, cx.aberta.slice(V.length + 1));
 });
 
 /* ---------- Excel ---------- */
@@ -583,7 +724,7 @@ function erroDados(e) {
 function pararDados() {
   for (const u of unsubs) { try { u(); } catch (_) {} }
   unsubs = [];
-  rows.clear(); orcDocs.clear(); rebuildOrc();
+  rows.clear(); orcDocs.clear(); rebuildOrc(); movs.clear(); cxLoaded = false; cx.aberta = null; cx.edit = null;
   loaded = false; orcLoaded = false; pendente = false; acessoNegado = false; canWrite = true; me = null; pessoasCarregadas = false;
 }
 function conectar() {
@@ -598,8 +739,18 @@ function conectar() {
     if (!snap.metadata.fromCache || !navigator.onLine) { loaded = true; clearTimeout(timer); }
     if (state.edit && !rows.has(state.edit)) { state.edit = null; renderForm(); }
     atualizaStatus();
-    renderTopo(); renderLista(); renderFaturas(); renderOrcamento();
+    renderTopo(); renderLista(); renderFaturas(); renderOrcamento(); renderCaixinhas();
   }, e => { clearTimeout(timer); loaded = true; erroDados(e); renderLista(); }));
+  unsubs.push(onSnapshot(doc(fs, 'config', 'caixinhas'), s => {
+    const d = s.exists() ? s.data() : null;
+    CAIXINHAS = { Casal: [], Alex: [], Mari: [] };
+    if (d) for (const k of ABAS) if (Array.isArray(d[k])) CAIXINHAS[k] = d[k];
+    renderCaixinhas(); renderOrcamento();
+  }, erroDados));
+  unsubs.push(onSnapshot(collection(fs, 'movimentos'), snap => {
+    for (const ch of snap.docChanges()) { if (ch.type === 'removed') movs.delete(ch.doc.id); else movs.set(ch.doc.id, { ...ch.doc.data(), id: ch.doc.id }); }
+    cxLoaded = true; renderCaixinhas(); renderOrcamento();
+  }, e => { cxLoaded = true; renderCaixinhas(); erroDados(e); }));
   unsubs.push(onSnapshot(doc(fs, 'config', 'divisao'), s => {
     const d = s.exists() ? s.data() : null;
     divisao = d && typeof d === 'object' ? { padrao: typeof d.padrao === 'number' ? d.padrao : 0.5, categorias: d.categorias || {} } : { padrao: 0.5, categorias: {} };
@@ -639,6 +790,7 @@ window.__importar = async (bk) => {
   for (const [id, d] of Object.entries(bk.lancamentos || {})) ops.push([doc(fs, 'lancamentos', id), d]);
   for (const [id, d] of Object.entries(bk.orcamentos || {})) ops.push([doc(fs, 'orcamentos', id), d]);
   for (const [id, d] of Object.entries(bk.config || {})) ops.push([doc(fs, 'config', id), d]);
+  for (const [id, d] of Object.entries(bk.movimentos || {})) ops.push([doc(fs, 'movimentos', id), d]);
   for (let i = 0; i < ops.length; i += 400) {
     const b = writeBatch(fs);
     for (const [r, d] of ops.slice(i, i + 400)) b.set(r, d);

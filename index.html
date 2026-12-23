@@ -45,8 +45,8 @@ h1,h2{margin:0;line-height:1.1}
 .sum b{display:block;font-size:17px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .status{margin:10px 0 0;font-size:14px;text-align:center;opacity:.9}
 .status:empty{display:none}
-.tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:4px;margin-top:16px;background:rgba(255,255,255,.12);padding:4px;border-radius:12px}
-.tabs a{color:#fff;text-decoration:none;text-align:center;min-height:42px;display:grid;place-items:center;border-radius:9px;font-weight:700;font-size:15px}
+.tabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin-top:16px;background:rgba(255,255,255,.12);padding:4px;border-radius:12px}
+.tabs a{color:#fff;text-decoration:none;text-align:center;min-height:42px;display:grid;place-items:center;border-radius:9px;font-weight:700;font-size:14px;padding:0 2px}
 .tabs a[aria-current=page]{background:#fff;color:var(--navy)}
 </style>
 <header class="top">
@@ -56,7 +56,7 @@ h1,h2{margin:0;line-height:1.1}
     <p class="total">Gastos no mês: <b id="tot">R$ 0,00</b></p>
     <div class="sum" id="sum"><div><span>Alex</span><b>0,00</b></div><div><span>Mari</span><b>0,00</b></div><div><span>Os dois</span><b>0,00</b></div></div>
     <p class="status" id="status">Carregando lançamentos…</p>
-    <nav class="tabs" aria-label="Seções"><a href="#lancar" id="t-lancar" aria-current="page">Lançamentos</a><a href="#faturas" id="t-faturas">Faturas</a><a href="#orcamento" id="t-orcamento">Orçamento</a></nav>
+    <nav class="tabs" aria-label="Seções"><a href="#lancar" id="t-lancar" aria-current="page">Lançar</a><a href="#faturas" id="t-faturas">Faturas</a><a href="#orcamento" id="t-orcamento">Orçamento</a><a href="#caixinhas" id="t-caixinhas">Caixinhas</a></nav>
   </div>
 </header>
 
@@ -222,6 +222,40 @@ main[hidden]{display:none!important}
   <div id="ogrupos"></div>
   <p class="nota" id="onota">Toque numa categoria para mudar o orçamento. Gasto conta os lançamentos do mês nessa categoria; Resgatar desconta. As caixinhas ainda ficam só na planilha.</p>
 </main>
+<style>
+#cxgrupos{display:grid;gap:16px}
+.cxl{list-style:none;margin:0;padding:0}
+.cxl>li+li{border-top:1px solid var(--line)}
+.cxrow{width:100%;display:flex;justify-content:space-between;align-items:center;gap:10px;border:0;background:none;padding:14px 2px;color:var(--ink);text-align:left}
+.cxrow b{font-size:16px}
+.cxrow span{font-size:17px;font-weight:700;white-space:nowrap}
+.cxrow::after{content:'›';font-size:22px;color:var(--mut);transition:transform .15s}
+.cxrow[aria-expanded=true]::after{transform:rotate(90deg)}
+.cxrow b{flex:1}
+.cxdet{padding:0 2px 16px}
+.cxdet .chips{margin-top:2px}
+.cxdet .money{margin-top:14px}
+.cxdet .money input{font-size:32px}
+.cxmov{list-style:none;margin:0;padding:0}
+.cxmov li{display:grid;grid-template-columns:46px minmax(0,1fr) auto 36px;gap:8px;align-items:center;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
+.cxmov .cxd{color:var(--mut)}
+.cxmov .cxn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.cxmov b{white-space:nowrap;font-size:15px;color:light-dark(#2e7d32,#7ed67f)}
+.cxmov b.neg{color:light-dark(#c62828,#ff7b7b)}
+.cxtag{font-style:normal;font-size:12px;background:var(--soft);color:var(--mut);border-radius:99px;padding:1px 7px;margin-left:4px}
+.cxdel{border:1.5px solid var(--line);background:var(--card);border-radius:9px;min-height:32px;padding:0;font-size:16px;font-weight:700;color:light-dark(#c62828,#ff7b7b)}
+.cxdel.conf{background:#c62828;border-color:#c62828;color:#fff;font-size:12px}
+.cxadd .chips button{font-size:14px;min-height:36px}
+</style>
+<main class="wrap" id="v-caixinhas" hidden>
+  <section class="card" aria-labelledby="cxtit">
+    <h2 id="cxtit">Caixinhas</h2>
+    <div class="seg" id="cxvisao" role="group" aria-label="De quem"></div>
+    <div class="ohero"><span>Total guardado</span><b id="cxtot">–</b></div>
+  </section>
+  <div id="cxgrupos"></div>
+  <p class="nota">Toque numa caixinha para ver os movimentos e lançar um novo. O que você lançar na tela Lançar com Guardar ou Resgatar, usando a categoria da caixinha, entra aqui sozinho.</p>
+</main>
 <div class="ed" id="oed" hidden role="dialog" aria-modal="true" aria-labelledby="oedt">
   <div>
     <h2 id="oedt">Orçamento</h2>
@@ -329,6 +363,6 @@ main[hidden]{display:none!important}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=8"></script>
+<script type="module" src="./app.js?v=9"></script>
 </body>
 </html>
