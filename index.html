@@ -130,12 +130,23 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .passo.ativo .pskip{display:block}
 .pskip[aria-pressed=true]{border-style:solid;border-color:var(--navy);background:var(--navy);color:#fff}
 .pbody{padding:0 10px 12px}
+.parc{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 12px;border:1.5px solid var(--line);border-radius:12px;margin:2px 0 4px}
+.parc[hidden]{display:none}
+.parc-l{min-width:0}
+.parc-l b{display:block;font-size:15px}
+.parc-l span{display:block;font-size:13.5px;color:var(--mut);margin-top:2px}
+.parc-s{display:flex;align-items:center;gap:6px;flex:none}
+.parc-s button{width:40px;height:40px;border-radius:50%;border:1.5px solid var(--line);background:var(--card);color:var(--ink);font-size:22px;font-weight:700;line-height:1;display:grid;place-items:center;padding:0}
+.parc-s button:disabled{opacity:.35}
+.parc-s output{min-width:40px;text-align:center;font-size:18px;font-weight:700}
+.aviso{margin:12px 0 0;padding:10px 12px;border-radius:10px;background:light-dark(#fff3d1,#3b2f10);color:light-dark(#7a5200,#ffd98a);font-size:14px;line-height:1.35}
+.aviso[hidden]{display:none}
 .fhead{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:38px}
 .fcancel{display:inline-flex;align-items:center;gap:7px;flex:none;border:1.5px solid light-dark(#e5a3a3,#7a3434);background:var(--card);color:light-dark(#c62828,#ff7b7b);border-radius:999px;min-height:36px;padding:0 12px;font-size:14px;font-weight:700}
 .fhead h2{font-size:19px}
 .fsub{margin:3px 0 0;font-size:14px;color:var(--mut)}
 .passo .actions{flex-wrap:nowrap}
-.passo .actions .primary{order:2;flex:1 1 auto;min-width:0;padding:0 12px;font-size:16px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.passo .actions .primary{order:2;flex:1 1 auto;min-width:0;padding:6px 12px;font-size:16px;line-height:1.2;white-space:normal;text-wrap:balance}
 .passo .actions #cancelar{order:1;flex:none;padding:0 16px}
 .fcancel[hidden]{display:none}
 .fcancel svg{width:11px;height:11px;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;fill:none}
@@ -183,10 +194,15 @@ button.pbtn:disabled{cursor:default;opacity:1}
       <li class="passo" id="p-fim">
         <div class="phead"><div class="pbtn"><span class="pno">5</span><span class="ptx"><span class="pt">Finalizar</span><span class="pv"></span></span></div></div>
         <div class="pbody">
+          <div class="parc" id="parc" hidden>
+            <div class="parc-l"><b>Parcelas</b><span id="parcinfo">À vista</span></div>
+            <div class="parc-s"><button type="button" id="parcmenos" aria-label="Menos parcelas">−</button><output id="parcn" aria-live="polite">1x</output><button type="button" id="parcmais" aria-label="Mais parcelas">+</button></div>
+          </div>
           <div class="two">
             <label>Data<input type="date" id="data"></label>
             <label>Anotação<input id="nota" placeholder="Ex.: mercado da semana" autocomplete="off" autocapitalize="sentences" autocorrect="on" spellcheck="true" enterkeyhint="done"></label>
           </div>
+          <p class="aviso" id="faviso" hidden></p>
           <p class="err" id="ferr" hidden></p>
           <div class="actions">
             <button class="primary" id="salvar" type="button">Lançar</button>
@@ -584,6 +600,6 @@ button:not(:disabled):active,.tabs a:active{transform:scale(.95)}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=31"></script>
+<script type="module" src="./app.js?v=32"></script>
 </body>
 </html>

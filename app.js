@@ -72,7 +72,7 @@ const rows = new Map();
 const state = { mes: hoje().slice(0, 7), filtro: 'Todos', edit: null, form: null, ovisao: null, sel: null, selDel: false, busca: '', bescopo: 'mes' };
 function novoForm(aba) {
   aba = LISTAS[aba] ? aba : (me && LISTAS[me] ? me : 'Casal');
-  return { aba, valor: '', cat: '', pag: '', quem: '', data: hoje(), nota: '', passo: 'valor', ok: { valor: false, cat: false, pag: false, quem: false } };
+  return { aba, valor: '', cat: '', pag: '', quem: '', data: hoje(), nota: '', parcelas: 1, passo: 'valor', ok: { valor: false, cat: false, pag: false, quem: false } };
 }
 /* Fluxo do lançamento: valor → categoria → pagamento → quem → finalizar */
 const PASSOS = ['valor', 'cat', 'pag', 'quem'];
@@ -116,9 +116,9 @@ function renderForm() {
   if ($('nota').value !== f.nota) $('nota').value = f.nota;
   const ed = state.edit && rows.get(state.edit);
   $('ftitle').textContent = ed ? 'Editar lançamento' : 'Novo lançamento';
-  $('fsub').textContent = ed ? 'de ' + ed.data.slice(8) + '/' + ed.data.slice(5, 7) + ' · ' + brl.format(Number(ed.valor) || 0) : '';
+  $('fsub').textContent = ed ? 'de ' + ed.data.slice(8) + '/' + ed.data.slice(5, 7) + ' · ' + brl.format(Number(ed.valor) || 0) + (ed.parcelas > 1 ? ' · parcela ' + ed.parcela + '/' + ed.parcelas : '') : '';
   $('fsub').hidden = !ed;
-  $('salvar').textContent = ed ? 'Salvar alteração' : (num(f.valor) > 0 ? 'Lançar ' + brl.format(num(f.valor)) : 'Lançar');
+
   atualizaCancelar();
   $('ro').hidden = canWrite;
   for (const b of $('formcard').querySelectorAll('button,input')) b.disabled = !canWrite;
@@ -132,6 +132,69 @@ function renderForm() {
     if (btn) { btn.disabled = !canWrite || bloq; btn.setAttribute('aria-expanded', String(ativo)); }
   }
   $('p-pag').style.setProperty('--pc', f.pag ? corPag(f.pag) : 'transparent');
+  // parcelas (só compra no cartão, lançamento novo)
+  const mostraParc = CARTOES.includes(f.pag) && !ed;
+  $('parc').hidden = !mostraParc;
+  if (mostraParc) {
+    const n = f.parcelas || 1;
+    $('parcn').textContent = n + 'x';
+    $('parcinfo').textContent = n > 1 ? infoParcelas(num(f.valor), n, f.data) : 'À vista';
+    $('parcmenos').disabled = !canWrite || n <= 1; $('parcmais').disabled = !canWrite || n >= MAX_PARC;
+  }
+  const av = avisoResgate(f);
+  $('faviso').textContent = av; $('faviso').hidden = !av;
+  $('salvar').textContent = rotuloLancar();
+}
+/* ---------- parcelas ---------- */
+const MAX_PARC = 24;
+const parcelasAtivas = f => CARTOES.includes(f.pag) && !state.edit ? Math.max(1, f.parcelas || 1) : 1;
+function dividirParcelas(total, n) {           // centavos que sobram vão para as primeiras parcelas
+  const c = Math.round(total * 100), base = Math.floor(c / n), resto = c - base * n;
+  return Array.from({ length: n }, (_, i) => (base + (i < resto ? 1 : 0)) / 100);
+}
+function somaMesesData(d, k) {                 // mesma data k meses depois (31/01 + 1 mês = 28/02)
+  let y = Number(d.slice(0, 4)), m = Number(d.slice(5, 7)) - 1 + k;
+  y += Math.floor(m / 12); m = ((m % 12) + 12) % 12;
+  const ult = new Date(y, m + 1, 0).getDate();
+  return y + '-' + pad(m + 1) + '-' + pad(Math.min(Number(d.slice(8, 10)), ult));
+}
+const mesCurto = d => MESES[Number(d.slice(5, 7)) - 1].slice(0, 3) + '/' + d.slice(2, 4);
+function infoParcelas(v, n, data) {
+  if (!(v > 0)) return n + 'x';
+  const vs = dividirParcelas(v, n), fim = somaMesesData(data, n - 1);
+  return n + 'x de ' + brl.format(vs[n - 1]) + (vs[0] !== vs[n - 1] ? ' (1ª de ' + brl.format(vs[0]) + ')' : '') + ' · ' + mesCurto(data) + ' a ' + mesCurto(fim);
+}
+function rotuloLancar() {
+  const f = state.form, v = num(f.valor);
+  if (state.edit && rows.get(state.edit)) return 'Salvar alteração';
+  if (avisoResgate(f)) return 'Lançar mesmo assim';
+  if (!(v > 0)) return 'Lançar';
+  const n = parcelasAtivas(f);
+  return n > 1 ? 'Lançar ' + n + 'x de ' + brl.format(dividirParcelas(v, n)[n - 1]) : 'Lançar ' + brl.format(v);
+}
+$('parcmenos').addEventListener('click', () => { const f = state.form; if ((f.parcelas || 1) > 1) { f.parcelas--; renderForm(); } });
+$('parcmais').addEventListener('click', () => { const f = state.form; if ((f.parcelas || 1) < MAX_PARC) { f.parcelas = (f.parcelas || 1) + 1; renderForm(); } });
+/* ---------- resgate maior que o saldo da caixinha ---------- */
+function caixasDoLanc(f) {                     // caixinhas que um Guardar/Resgatar desta lista e categoria movimenta
+  const res = [], q = f.quem || QUEM_PADRAO[f.aba] || 'Os dois';
+  if ((CAIXINHAS.Casal || []).includes(f.cat)) res.push({ dono: 'Casal', nome: f.cat, w: 1 });
+  for (const P of ['Alex', 'Mari']) if ((CAIXINHAS[P] || []).includes(f.cat)) {
+    const w = f.aba === P ? 1 : f.aba === 'Casal' ? (q === P ? 1 : q === 'Os dois' ? share(P, f.cat) : 0) : 0;
+    if (w) res.push({ dono: P, nome: f.cat, w });
+  }
+  return res;
+}
+function textoAvisoCx(dono, nome, sai, semId) {
+  const tem = Math.max(0, saldoCx(dono, nome, semId).saldo);
+  if (sai <= tem + 0.005) return '';
+  return 'A caixinha ' + nome + (dono === 'Casal' ? ' do casal' : dono !== me ? ' da ' + dono : '') + ' tem ' + brl.format(tem) +
+    '. Esse resgate passa ' + brl.format(sai - tem) + ' do que tem nela.';
+}
+function avisoResgate(f) {
+  if (!f || f.pag !== 'Resgatar' || !f.cat) return '';
+  const v = num(f.valor); if (!(v > 0)) return '';
+  for (const c of caixasDoLanc(f)) { const t = textoAvisoCx(c.dono, c.nome, v * c.w, state.edit); if (t) return t; }
+  return '';
 }
 function mostraPasso() {
   requestAnimationFrame(() => {
@@ -175,7 +238,7 @@ function textoBusca(r) {
   const v = Number(r.valor) || 0, dd = String(r.data || ''), m = Number(dd.slice(5, 7));
   return semAcento([r.categoria, r.nota, r.pagamento, r.quem, r.aba === 'Casal' ? 'lista do casal' : 'lista ' + (r.aba === 'Alex' ? 'do Alex' : 'da Mari'),
     num2.format(v), v.toFixed(2), v.toFixed(2).replace('.', ','), String(v).replace('.', ','),
-    dd.slice(8) + '/' + dd.slice(5, 7) + '/' + dd.slice(0, 4), m ? MESES[m - 1] : ''].join(' | '));
+    dd.slice(8) + '/' + dd.slice(5, 7) + '/' + dd.slice(0, 4), m ? MESES[m - 1] : '', r.parcelas > 1 ? 'parcelado parcela ' + r.parcela + '/' + r.parcelas : ''].join(' | '));
 }
 function renderLista() {
   $('filtro').innerHTML = segHTML(['Todos', ...ABAS], state.filtro);
@@ -202,16 +265,22 @@ function renderLista() {
     const d = new Date(Number(r.data.slice(0, 4)), Number(r.data.slice(5, 7)) - 1, Number(r.data.slice(8, 10)));
     const outroMes = r.mes !== state.mes, embaixo = outroMes ? MESES[d.getMonth()].slice(0, 3) + '/' + String(d.getFullYear()).slice(2) : SEM[d.getDay()];
     const tit = r.categoria || r.pagamento;
-    const sub = [r.nota, r.aba === 'Casal' ? 'lista do casal' : 'lista ' + (r.aba === 'Alex' ? 'do Alex' : 'da Mari'), r.quem].filter(Boolean).join(' · ');
+    const sub = [r.nota, r.parcelas > 1 ? 'parcela ' + r.parcela + '/' + r.parcelas : '', r.aba === 'Casal' ? 'lista do casal' : 'lista ' + (r.aba === 'Alex' ? 'do Alex' : 'da Mari'), r.quem].filter(Boolean).join(' · ');
     const mais = r.pagamento === 'Entrada' || r.pagamento === 'Resgatar';
     const aberto = state.sel === r.id;
     return `<li class="${aberto ? 'sel' : ''}"><button type="button" class="lrow" data-id="${esc(r.id)}" aria-expanded="${aberto}"><span class="dia"><b>${esc(r.data.slice(8))}</b><span>${esc(embaixo)}</span></span>` +
       `<span class="mid"><b>${esc(tit)}</b><span>${esc(sub)}</span></span>` +
       `<span class="val"><b class="${mais ? 'mais' : ''}">${mais ? '+ ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b>` +
       `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span></button>` +
-      (aberto ? `<div class="lacoes"><button type="button" class="led" data-acao="editar" data-id="${esc(r.id)}">Editar</button>` +
-        `<button type="button" class="lex${state.selDel ? ' conf' : ''}" data-acao="excluir" data-id="${esc(r.id)}">${state.selDel ? 'Toque de novo para excluir' : 'Excluir'}</button></div>` : '') + `</li>`;
+      (aberto ? acoesLanc(r) : '') + `</li>`;
   }).join('') + (total > LIM ? `<li class="lmais">Mostrando ${LIM} de ${total}. Escreva mais para refinar a busca.</li>` : '');
+}
+function acoesLanc(r) {
+  const irmas = r.grupo ? [...rows.values()].filter(x => x.grupo === r.grupo).length : 0, id = esc(r.id);
+  if (state.selDel && irmas > 1) return `<div class="lacoes"><button type="button" class="lex conf" data-acao="excluir" data-id="${id}">Só esta parcela</button>` +
+    `<button type="button" class="lex conf" data-acao="excluirtodas" data-id="${id}">Todas as ${irmas} parcelas</button></div>`;
+  return `<div class="lacoes"><button type="button" class="led" data-acao="editar" data-id="${id}">Editar</button>` +
+    `<button type="button" class="lex${state.selDel ? ' conf' : ''}" data-acao="excluir" data-id="${id}">${state.selDel ? 'Toque de novo para excluir' : 'Excluir'}</button></div>`;
 }
 function limpaBusca() { state.busca = ''; $('busca').value = ''; state.sel = null; state.selDel = false; renderLista(); }
 $('busca').addEventListener('input', e => { state.busca = e.target.value; state.sel = null; state.selDel = false; renderLista(); });
@@ -323,7 +392,7 @@ function listaFatura(itens, V, soma) {
     const lista = r.aba === 'Casal' ? 'Lista do casal' : 'Lista ' + (r.aba === 'Alex' ? 'do Alex' : 'da Mari');
     const outro = (r.aba === 'Alex' || r.aba === 'Mari') && (q === 'Alex' || q === 'Mari') && q !== r.aba;
     const pagador = q === 'Os dois' ? 'Pagador: os dois (dividido)' : 'Pagador: ' + q;
-    const desc = [r.nota, r.categoria].filter(Boolean).join(' · ') || (s < 0 ? 'Pagamento da fatura' : r.pagamento);
+    const desc = ([r.nota, r.categoria].filter(Boolean).join(' · ') || (s < 0 ? 'Pagamento da fatura' : r.pagamento)) + (r.parcelas > 1 ? ' (' + r.parcela + '/' + r.parcelas + ')' : '');
     const sn = s < 0 ? '− ' : '';
     const valor = parte < 1 ? `<s>${sn}${esc(brl.format(v))}</s><b>${sn}${esc(brl.format(v * parte))}</b>` : `<b>${sn}${esc(brl.format(v))}</b>`;
     return `<li><span class="fd">${esc(r.data.slice(8))}/${esc(r.data.slice(5, 7))}</span>` +
@@ -644,7 +713,7 @@ $('cats').addEventListener('click', e => { const b = e.target.closest('button');
 $('semcat').addEventListener('click', e => escolhe('cat', e.currentTarget, () => { state.form.cat = ''; state.form.ok.cat = true; }));
 $('pags').addEventListener('click', e => { const b = e.target.closest('button'); escolhe('pag', b, () => { state.form.pag = b.dataset.v; state.form.ok.pag = true; erro(''); }); });
 $('quem').addEventListener('click', e => { const b = e.target.closest('button'); escolhe('quem', b, () => { state.form.quem = b.dataset.v; state.form.ok.quem = true; }); });
-$('valor').addEventListener('input', e => { state.form.valor = e.target.value; erroValor(''); atualizaCancelar(); $('salvar').textContent = state.edit ? 'Salvar alteração' : (num(state.form.valor) > 0 ? 'Lançar ' + brl.format(num(state.form.valor)) : 'Lançar'); });
+$('valor').addEventListener('input', e => { state.form.valor = e.target.value; erroValor(''); atualizaCancelar(); $('salvar').textContent = rotuloLancar(); });
 function continuar() {
   const f = state.form;
   if (!(num(f.valor) > 0)) { erroValor('Digite o valor.'); ativaValor($('valor')); return; }
@@ -697,6 +766,15 @@ function salvar() {
     grava(setDoc(doc(fs, 'lancamentos', state.edit), { ...resto, ...dados }));
     mostraFeito('Alteração salva', resumoFeito(dados), offline);
     state.edit = null;
+  } else if (parcelasAtivas(f) > 1) {
+    const n = parcelasAtivas(f), vals = dividirParcelas(dados.valor, n), b = writeBatch(fs), grupo = doc(collection(fs, 'lancamentos')).id, agora = Date.now();
+    for (let i = 0; i < n; i++) {
+      const data = somaMesesData(f.data, i);
+      b.set(i === 0 ? doc(fs, 'lancamentos', grupo) : doc(collection(fs, 'lancamentos')),
+        { ...dados, data, mes: data.slice(0, 7), valor: vals[i], parcela: i + 1, parcelas: n, grupo, criado: agora + i });
+    }
+    grava(b.commit());
+    mostraFeito('Lançado!', n + 'x de ' + brl.format(vals[n - 1]) + ' · ' + (dados.categoria || dados.pagamento) + ' · até ' + mesCurto(somaMesesData(f.data, n - 1)), offline);
   } else {
     dados.criado = Date.now();
     grava(setDoc(doc(collection(fs, 'lancamentos')), dados));
@@ -714,6 +792,13 @@ $('lista').addEventListener('click', e => {
   if (!b.dataset.acao) {
     if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
     state.sel = state.sel === r.id ? null : r.id; state.selDel = false; renderLista(); return;
+  }
+  if (b.dataset.acao === 'excluirtodas') {
+    const todas = [...rows.values()].filter(x => r.grupo && x.grupo === r.grupo), bt = writeBatch(fs);
+    for (const x of todas) bt.delete(doc(fs, 'lancamentos', x.id));
+    grava(bt.commit());
+    if (state.edit && todas.some(x => x.id === state.edit)) { state.edit = null; state.form = novoForm(state.form.aba); renderForm(); }
+    state.sel = null; state.selDel = false; toast(todas.length + ' parcelas excluídas'); renderLista(); return;
   }
   if (b.dataset.acao === 'excluir') {
     if (!state.selDel) { state.selDel = true; renderLista(); return; }
@@ -839,7 +924,7 @@ function aplicarCategorias(key, nomes, ren) {
 /* ---------- caixinhas ---------- */
 const TIPOS_CX = ['Guardei', 'Resgatei', 'Rendeu', 'Saldo inicial'];
 const donoNome = d => d === 'Casal' ? 'do casal' : d === 'Alex' ? 'do Alex' : 'da Mari';
-function saldoCx(dono, nome) {
+function saldoCx(dono, nome, semId) {
   let saldo = 0; const itens = [];
   for (const m of movs.values()) {
     if (m.dono !== dono || m.caixinha !== nome) continue;
@@ -847,7 +932,7 @@ function saldoCx(dono, nome) {
     saldo += v; itens.push({ id: m.id, tipo: m.tipo, data: m.data, nota: m.nota, valor: v, criado: m.criado || 0, manual: true });
   }
   for (const r of rows.values()) {
-    if (r.categoria !== nome || (r.pagamento !== 'Guardar' && r.pagamento !== 'Resgatar')) continue;
+    if (r.categoria !== nome || (r.pagamento !== 'Guardar' && r.pagamento !== 'Resgatar') || (semId && r.id === semId)) continue;
     let w = 0;
     if (dono === 'Casal' || r.aba === dono) w = 1;
     else if (r.aba === 'Casal') { const q = r.quem || 'Os dois'; w = q === dono ? 1 : q === 'Os dois' ? share(dono, nome) : 0; }
@@ -868,7 +953,8 @@ function detalheCx(nome, itens) {
     `<div class="chips cxtipos" role="group" aria-label="Movimento">${TIPOS_CX.map(t => `<button type="button" data-tipo="${t}" aria-pressed="${f.tipo === t}">${t}</button>`).join('')}</div>` +
     `<label class="money"><span>R$</span><button type="button" class="vin" id="cxvalor" value="${esc(f.valor)}" data-ph="0,00" data-ok="Salvar" aria-label="Valor"></button></label>` +
     `<div class="two"><label>Data<input type="date" id="cxdata" value="${esc(f.data)}"></label><label>Anotação<input id="cxnota" autocomplete="off" autocapitalize="sentences" autocorrect="on" enterkeyhint="done" placeholder="Opcional" value="${esc(f.nota)}"></label></div>` +
-    `<div class="actions"><button class="primary" type="button" data-acao="cxsalvar">Salvar movimento</button></div>` +
+    `<p class="aviso" id="cxaviso" hidden></p>` +
+    `<div class="actions"><button class="primary" type="button" id="cxsalvarbtn" data-acao="cxsalvar">Salvar movimento</button></div>` +
     (lista ? `<p class="lbl">Movimentos</p><ul class="cxmov">${lista}</ul>` : '<p class="nota">Nenhum movimento ainda.</p>') + `</div>`;
 }
 function corpoEdicaoCx(dono) {
@@ -901,8 +987,17 @@ function renderCaixinhas(forcar) {
     : (lis ? `<ul class="cxl">${lis}</ul>` : '<p class="nota">Nenhuma caixinha ainda. Toque em "Editar caixinhas" para criar.</p>') +
       `<div class="edfoot"><button type="button" class="lnk" data-acao="cxeditar">Editar caixinhas</button></div>`;
   $('cxgrupos').innerHTML = `<section class="card" aria-labelledby="cxgt"><h3 class="gtit" id="cxgt"><span>Caixinhas ${esc(donoNome(V))}</span></h3>${corpo}</section>`;
+  atualizaAvisoCx();
 }
 $('cxvisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cx.visao = b.dataset.v; cx.aberta = null; cx.edit = null; cx.del = null; renderCaixinhas(true); });
+function atualizaAvisoCx() {
+  const el = $('cxaviso'); if (!el) return;
+  const V = cx.visao || me || 'Casal', nome = cx.aberta && cx.aberta.startsWith(V + '|') ? cx.aberta.slice(V.length + 1) : null;
+  const v = num(cx.form && cx.form.valor);
+  const t = nome && cx.form.tipo === 'Resgatei' && v > 0 ? textoAvisoCx(V, nome, v) : '';
+  el.textContent = t; el.hidden = !t;
+  const b = $('cxsalvarbtn'); if (b) b.textContent = t ? 'Resgatar mesmo assim' : 'Salvar movimento';
+}
 function salvarMov(dono, nome) {
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
   const f = cx.form, v = num(f.valor);
@@ -948,7 +1043,7 @@ $('cxgrupos').addEventListener('click', e => {
 });
 $('cxgrupos').addEventListener('input', e => {
   if (!cx.form) return;
-  if (e.target.id === 'cxvalor') cx.form.valor = e.target.value;
+  if (e.target.id === 'cxvalor') { cx.form.valor = e.target.value; atualizaAvisoCx(); }
   else if (e.target.id === 'cxdata') cx.form.data = e.target.value;
   else if (e.target.id === 'cxnota') cx.form.nota = e.target.value;
 });
@@ -985,7 +1080,7 @@ async function exportar(soMes) {
     const list = [...rows.values()].filter(r => r.aba === aba && (!soMes || r.mes === state.mes))
       .sort((a, b) => cmp(a.data, b.data) || (a.criado || 0) - (b.criado || 0));
     const ws = X.utils.aoa_to_sheet([['Data', 'Pagamento', 'Categoria', 'Valor', 'Quem', 'Anotação'],
-      ...list.map(r => [serial(r.data), r.pagamento, r.categoria || '', Number(r.valor) || 0, r.quem || '', r.nota || ''])]);
+      ...list.map(r => [serial(r.data), r.pagamento, r.categoria || '', Number(r.valor) || 0, r.quem || '', [r.nota, r.parcelas > 1 ? '(' + r.parcela + '/' + r.parcelas + ')' : ''].filter(Boolean).join(' ')])]);
     list.forEach((r, i) => { ws['A' + (i + 2)].z = 'dd/mm/yy'; ws['D' + (i + 2)].z = '"R$" #,##0.00'; });
     ws['!cols'] = [{ wch: 10 }, { wch: 18 }, { wch: 22 }, { wch: 12 }, { wch: 9 }, { wch: 34 }];
     X.utils.book_append_sheet(wb, ws, aba);
