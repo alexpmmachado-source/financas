@@ -1109,8 +1109,10 @@ function aplicarCategorias(key, nomes, ren) {
 const TIPOS_CX = ['Guardei', 'Resgatei', 'Rendeu', 'Saldo inicial'];
 const donoNome = d => d === 'Casal' ? 'do casal' : d === 'Alex' ? 'do Alex' : 'da Mari';
 function saldoCx(dono, nome, semId) {
-  const b = itensCxBase(dono, nome, semId), pend = rendPendente(dono, nome);
-  return { saldo: b.saldo + pend.total, itens: b.itens, pendente: pend };
+  const b = itensCxBase(dono, nome, semId), sim = rendSim(dono, nome);
+  if (!sim) return { saldo: b.saldo, itens: b.itens };
+  const lancados = b.itens.filter(it => it.auto).reduce((t, it) => t + it.valor, 0);
+  return { saldo: b.saldo - lancados + sim.total, itens: b.itens };   // rendimento pela conta do banco, mês a mês
 }
 function itensCxBase(dono, nome, semId) {
   let saldo = 0; const itens = [];
@@ -1521,13 +1523,11 @@ function rendMeses(dono, nome) {
   const lista = listaRend(dono + '|' + nome);
   return lista.some(e => e.pct > 0) && rend.cdi && rend.cdi.ultimo ? calculaRend(dono, nome, lista, rend.cdi) : new Map();
 }
-function rendPendente(dono, nome) {   // rendimento já ganho que ainda não virou lançamento (mês corrente e, até o dia 10, o anterior)
-  const out = { total: 0, meses: [] };
-  for (const [mes, a] of rendMeses(dono, nome)) {
-    if (movs.has(idRend(dono, nome, mes)) || round2(a.valor) < 0.01) continue;
-    out.total += a.valor; out.meses.push({ mes, valor: a.valor, ate: a.data });
-  }
-  return out;
+function rendSim(dono, nome) {   // rendimento de cada mês pela conta do banco; lancado = já virou lançamento no dia 10
+  const lista = listaRend(dono + '|' + nome);
+  if (!lista.some(e => e.pct > 0) || !rend.cdi || !rend.cdi.ultimo) return null;
+  const meses = [...rendMeses(dono, nome)].map(([mes, a]) => ({ mes, valor: a.valor, ate: a.data, lancado: movs.has(idRend(dono, nome, mes)) }));
+  return { meses, total: meses.reduce((t, x) => t + x.valor, 0) };
 }
 const listaRend = k => (Array.isArray(RENDE[k]) ? RENDE[k] : []).filter(e => e && /^\d{4}-\d{2}-\d{2}$/.test(e.de)).slice().sort((a, b) => cmp(a.de, b.de));
 function taxaEm(lista, d) { let p = 0; for (const e of lista) { if (e.de <= d) p = Number(e.pct) || 0; else break; } return p; }
@@ -1592,13 +1592,10 @@ function simulaCx(dono, nome, lista, cdi) {
   return out;
 }
 function calculaRend(dono, nome, lista, cdi) { return simulaCx(dono, nome, lista, cdi).meses; }
-window.__rendDiag = () => ({ servidor: rend.servidor, movOk: rend.movOk, lancOk: bk.lancOk, loaded, cxLoaded, online: navigator.onLine, canWrite, acessoNegado, escritas: rend.escritas.length, ultimaRodada: rend.rodou || null, motivo: rend.motivo || null });
 function atualizaRend() {
   clearTimeout(rend.timer);
   rend.timer = setTimeout(async () => {
-    rend.rodou = new Date().toLocaleTimeString();
-    if (!rend.servidor || !rend.movOk || !bk.lancOk || !loaded || !cxLoaded || !navigator.onLine || !canWrite || acessoNegado) { rend.motivo = 'condição'; return; }
-    rend.motivo = 'passou';
+    if (!rend.servidor || !rend.movOk || !bk.lancOk || !loaded || !cxLoaded || !navigator.onLine || !canWrite || acessoNegado) return;
     const chaves = Object.keys(RENDE).filter(k => k.includes('|'));
     if (!chaves.length) return;
     const inicios = chaves.map(k => (listaRend(k).find(e => e.pct > 0) || {}).de).filter(Boolean).sort();
@@ -1616,7 +1613,7 @@ function atualizaRend() {
       for (const [mes, a] of quer) {
         const post = dia10(mes), valor = round2(a.valor), id = idRend(dono, nome, mes), atual = movs.get(id);
         if (hj < post || !completo(mes) || valor < 0.01) continue;
-        if (atual && Math.abs((Number(atual.valor) || 0) - valor) < 0.005 && atual.data === post && atual.ref === mes) continue;
+        if (atual && Math.abs((Number(atual.valor) || 0) - valor) < 0.05 && atual.data === post && atual.ref === mes) continue;   // diferença de centavos: deixa (evita dois aparelhos regravando)
         ops.push(['set', doc(fs, 'movimentos', id), { dono, caixinha: nome, tipo: 'Rendeu', valor, data: post, mes: post.slice(0, 7), ref: mes, nota: '', auto: true, pessoa: '', criado: atual && atual.criado || Date.now() }]);
       }
       for (const m of movs.values()) {
@@ -1668,8 +1665,8 @@ function linhaRend(V, nome) {
 }
 function blocoRendimentos(V, nome, itens) {   // rendimentos à parte, um por mês, longe dos guardar/resgatar
   const ligado = listaRend(V + '|' + nome).some(e => e.pct > 0);
-  const meses = itens.filter(it => it.auto).map(it => ({ mes: String(it.ref), valor: it.valor, lancado: true }))
-    .concat(rendPendente(V, nome).meses).sort((a, b) => cmp(b.mes, a.mes));
+  const sim = rendSim(V, nome);
+  const meses = (sim ? sim.meses : itens.filter(it => it.auto).map(it => ({ mes: String(it.ref), valor: it.valor, lancado: true }))).slice().sort((a, b) => cmp(b.mes, a.mes));
   if (!meses.length && !ligado) return '';
   const total = meses.reduce((t, x) => t + x.valor, 0), mostra = cx.rendTodos ? meses : meses.slice(0, 3);
   const li = mostra.map(x => `<li><span class="rm">${esc(mesCurto(x.mes + '-01'))}</span>` +
