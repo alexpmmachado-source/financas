@@ -1462,15 +1462,50 @@ function atualizaRend() {
     }
   }, 2500);
 }
+/* Valor líquido, como o banco mostra em "Disponível para resgate": cada entrada (Guardei, Saldo inicial, Guardar)
+   é uma aplicação com a própria data. Todas rendem o mesmo % do CDI; o que muda é o desconto no resgate:
+   IOF nos primeiros 30 dias e IR pela idade de cada aplicação. Resgates saem das aplicações mais antigas. */
+const IOF_TAB = [100, 96, 93, 90, 86, 83, 80, 76, 73, 70, 66, 63, 60, 56, 53, 50, 46, 43, 40, 36, 33, 30, 26, 23, 20, 16, 13, 10, 6, 3];
+const taxaIR = dias => dias <= 180 ? 0.225 : dias <= 360 ? 0.20 : dias <= 720 ? 0.175 : 0.15;
+const diasEntre = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
+function liquidoCx(dono, nome) {
+  const lista = listaRend(dono + '|' + nome), cdi = rend.cdi, ini = lista.find(e => e.pct > 0);
+  if (!ini || !cdi || !cdi.ultimo) return null;
+  const fl = saldoCx(dono, nome).itens.filter(it => !it.auto).map(it => ({ d: String(it.data), v: Math.round(it.valor * 100) / 100 }))
+    .sort((a, b) => cmp(a.d, b.d) || b.v - a.v);
+  const ap = [];
+  const mov = m => {
+    if (m.v > 0) { ap.push({ d: m.d, prin: m.v, bruto: m.v }); return; }
+    let r = -m.v;
+    for (const a of ap) { if (r <= 0) break; if (a.bruto <= 0) continue; const t = Math.min(r, a.bruto); a.prin *= (a.bruto - t) / a.bruto; a.bruto -= t; r -= t; }
+  };
+  let i = 0;
+  for (let d = fl.length && fl[0].d < ini.de ? fl[0].d : ini.de; d <= cdi.ultimo; d = somaDias(d, 1)) {
+    while (i < fl.length && fl[i].d === d) mov(fl[i++]);
+    const t = cdi.dias[d], p = taxaEm(lista, d);
+    if (t != null && p > 0) for (const a of ap) a.bruto *= 1 + (t / 100) * (p / 100);
+  }
+  while (i < fl.length) mov(fl[i++]);
+  const hj = hoje(); let bruto = 0, ir = 0, iof = 0;
+  for (const a of ap) {
+    if (a.bruto <= 0.004) continue;
+    const n = Math.max(0, diasEntre(a.d, hj)), ganho = Math.max(0, a.bruto - a.prin);
+    const vIof = n < 30 ? Math.floor(ganho * IOF_TAB[n]) / 100 : 0;
+    bruto += a.bruto; iof += vIof; ir += Math.floor((ganho - vIof) * taxaIR(n) * 100) / 100;
+  }
+  return { bruto, ir, iof, liq: bruto - ir - iof };
+}
 function linhaRend(V, nome) {
   const lista = listaRend(V + '|' + nome), d0 = hoje(), p = taxaEm(lista, d0), prox = lista.find(e => e.de > d0);
-  let txt, bt = 'Mudar';
+  let txt, sub = '', bt = 'Mudar';
   if (p > 0) {
     const m = movs.get(idRend(V, nome, d0.slice(0, 7)));
     txt = 'Rende ' + fmtPct(p) + '% do CDI' + (m ? ' · este mês + ' + brl.format(Number(m.valor) || 0) : '');
+    const l = liquidoCx(V, nome);
+    if (l && l.bruto > 0.004) sub = 'Se resgatar hoje: ' + brl.format(l.liq) + ' (IR ' + brl.format(l.ir) + (l.iof >= 0.01 ? ' + IOF ' + brl.format(l.iof) : '') + ')';
   } else if (prox && prox.pct > 0) txt = 'Vai render ' + fmtPct(prox.pct) + '% do CDI a partir de ' + dm(prox.de);
   else { txt = 'Rendimento automático desligado'; bt = 'Ligar'; }
-  return `<div class="cxrend"><span>${esc(txt)}</span>${canWrite ? `<button type="button" class="lnk" data-acao="rendmudar">${bt}</button>` : ''}</div>`;
+  return `<div class="cxrend"><span>${esc(txt)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${canWrite ? `<button type="button" class="lnk" data-acao="rendmudar">${bt}</button>` : ''}</div>`;
 }
 function abreEditorRend(V, nome) {
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
