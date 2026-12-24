@@ -1390,6 +1390,7 @@ function quandoTxt(ms) {
   const ont = ontem.getFullYear() + '-' + pad(ontem.getMonth() + 1) + '-' + pad(ontem.getDate());
   return (dia === hoje() ? 'hoje' : dia === ont ? 'ontem' : pad(d.getDate()) + '/' + pad(d.getMonth() + 1)) + ' às ' + h;
 }
+const plural = (n, um, varios) => n + ' ' + (n === 1 ? um : varios);
 function renderCopias() {
   const lista = (bk.indice && bk.indice.lista) || [];
   $('bkinfo').textContent = 'O app faz sozinho uma cópia por dia, quando abre com internet, e guarda as ' + BK_MAX + ' últimas. ' +
@@ -1398,7 +1399,7 @@ function renderCopias() {
   $('bkver').textContent = bk.aberta ? 'Esconder cópias' : 'Ver cópias (' + lista.length + ')';
   $('bklista').hidden = !bk.aberta;
   if (!bk.aberta) return;
-  $('bklista').innerHTML = lista.map(x => `<li><div><b>${esc(quandoTxt(x.quando))}</b><span>${esc(x.n ? x.n.l + ' lançamentos · ' + x.n.m + ' movimentos' : '')}${x.motivo === 'antes de restaurar' ? ' · antes de restaurar' : ''}</span></div>` +
+  $('bklista').innerHTML = lista.map(x => `<li><div><b>${esc(quandoTxt(x.quando))}</b><span>${esc(x.n ? plural(x.n.l, 'lançamento', 'lançamentos') + ' · ' + plural(x.n.m, 'movimento', 'movimentos') : '')}${x.motivo === 'antes de restaurar' ? ' · antes de restaurar' : ''}</span></div>` +
     (canWrite ? `<button type="button" class="${bk.conf === x.id ? 'conf' : ''}" data-bk="${esc(x.id)}">${bk.conf === x.id ? 'Toque de novo para restaurar' : 'Restaurar'}</button>` : '') + `</li>`).join('');
 }
 function lerDoc(id) {
