@@ -651,11 +651,11 @@ function renderOrcamento(forcar) {
   const bloco = (titulo, key, its) => {
     const parte = fx => {
       const sub = its.filter(r => r.fixo === fx), t = sub.reduce((x, r) => x + r.o, 0), nome = fx ? 'fixa' : 'variável';
-      return `<div class="osec"><div class="osh"><span><b>${fx ? 'Fixos' : 'Variáveis'}</b>${esc(brl.format(t))}</span>` +
-        `<button type="button" class="omais" data-nova="${esc(key)}" data-tipo="${fx ? 'fixo' : 'variavel'}" aria-label="Adicionar categoria ${nome} ${esc(dosNome(key))}">+ Adicionar</button></div>` +
+      return `<div class="osec"><div class="osh"><span><b>${fx ? 'Fixos' : 'Variáveis'}</b>${esc(brl.format(t))}</span></div>` +
         (sub.length ? `<ul class="orc">${sub.map(r => r.html).join('')}</ul>` : `<p class="ovz">Nenhuma categoria ${nome}.</p>`) + `</div>`;
     };
-    return grupo(titulo, parte(true) + parte(false), its.reduce((x, r) => x + r.o, 0));
+    return grupo(titulo, parte(true) + parte(false) +
+      `<div class="edfoot"><button type="button" class="mais" data-nova="${esc(key)}" aria-label="Adicionar categoria ${esc(dosNome(key))}">+</button></div>`, its.reduce((x, r) => x + r.o, 0));
   };
   if (V === 'Casal') {
     html = bloco('Despesas do casal', 'casal', ordem('casal').map(cat => item('casal', cat, orcEf('casal', cat), G.casal[cat] || 0)));
@@ -807,7 +807,8 @@ function abrirNova(key, tipo) {
   orcSel = null; orcSelDel = false; renderOrcamento(true);
   oed.nova = true; oed.g = key; oed.cat = ''; oed.esc = 'todos'; oed.v0 = 0; oed.mes0 = false; oed.btn = null;
   oed.tipo = tipo === 'fixo' || tipo === 'variavel' ? tipo : (CLASSE[key] && CLASSE[key].base === 'fixo' ? 'fixo' : 'variavel');
-  $('oedt').textContent = 'Nova categoria ' + (oed.tipo === 'fixo' ? 'fixa ' : 'variável ') + dosNome(key);
+  $('oedt').textContent = 'Nova categoria ' + dosNome(key);
+  $('otipow').hidden = false; renderOtipo();
   $('onomel').hidden = false; $('ocatx').value = '';
   $('oedp').textContent = key === 'casal' ? 'Orçamento total do casal (pode deixar 0 e definir depois).' : 'Orçamento (pode deixar 0 e definir depois).';
   $('oval').value = '';
@@ -847,7 +848,7 @@ function salvaDivisao(cat, antigo, pct, esc) {   // grava a divisão como o valo
   grava(setDoc(doc(fs, 'config', 'divisao'), d));
 }
 function abrirOed(g, cat) {
-  oed.sal = null; oed.nova = false;
+  oed.sal = null; oed.nova = false; $('otipow').hidden = true;
   oed.g = g; oed.cat = cat; oed.esc = 'mes';
   const o = orcEf(g, cat); oed.v0 = o.v; oed.mes0 = o.mes;
   const balde = ehBalde(cat);
@@ -866,6 +867,10 @@ function abrirOed(g, cat) {
 }
 // Põe o cursor no valor já selecionado (digitar substitui). setSelectionRange é o que funciona no iPhone.
 function focaValor() { ativaValor($('oval')); }
+function renderOtipo() {
+  $('otipo').innerHTML = `<button type="button" data-v="fixo" aria-pressed="${oed.tipo === 'fixo'}">Fixa</button><button type="button" data-v="variavel" aria-pressed="${oed.tipo === 'variavel'}">Variável</button>`;
+}
+$('otipo').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; oed.tipo = b.dataset.v; renderOtipo(); });
 function renderOesc() {
   const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
   $('oesc').innerHTML = `<button type="button" data-v="mes" aria-pressed="${oed.esc === 'mes'}">Só em ${esc(mesNome)}</button><button type="button" data-v="todos" aria-pressed="${oed.esc === 'todos'}">Todos os meses</button>`;
@@ -882,6 +887,7 @@ function abrirSalario(P) {
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
   orcSel = null; orcSelDel = false;
   const S = salarioDe(P, state.mes), mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
+  $('otipow').hidden = true;
   oed.sal = P; oed.nova = false; oed.g = null; oed.cat = null; oed.btn = $('osal'); oed.esc = S.mes ? 'mes' : 'todos';
   $('oedt').textContent = 'Salário ' + dosNome(P);
   $('onomel').hidden = true; $('odiv').hidden = true;

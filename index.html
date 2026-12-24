@@ -492,6 +492,7 @@ button.pbtn:disabled{cursor:default;opacity:1}
         <div class="odl odv"><span id="odAv"></span><span id="odMv"></span></div>
       </div>
     </div>
+    <div class="tipol" id="otipow" hidden><span>Tipo</span><div class="seg" id="otipo" role="group" aria-label="Fixa ou variável"></div></div>
     <p id="oedp"></p>
     <label class="money" style="margin-top:4px"><span>R$</span><button type="button" class="vin" id="oval" value="" data-ph="0,00" data-ok="Salvar" aria-label="Valor do orçamento"></button></label>
     <div class="seg" id="oesc" role="group" aria-label="Vale para"></div>
@@ -687,7 +688,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=59"></script>
+<script type="module" src="./app.js?v=60"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -807,7 +808,10 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .osh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
 .osh span{font-size:13.5px;color:var(--mut);white-space:nowrap}
 .osh span b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;margin-right:8px}
-.omais{flex:none;border:0;background:var(--soft);color:light-dark(var(--navy),#8fb0ff);border-radius:999px;min-height:32px;padding:0 12px;font-size:13.5px;font-weight:700}
+.tipol{display:grid;gap:6px;margin-top:14px;font-size:14px;font-weight:700;color:var(--mut)}
+.tipol[hidden]{display:none}
+.tipol .seg{margin-top:0}
+.og .edfoot{margin:10px 0 6px}
 .ovz{margin:10px 2px 6px;font-size:13.5px;color:var(--mut)}
 .orc .orow{position:relative;overflow:hidden;padding:11px 2px;gap:7px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .o1{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:10px}
