@@ -260,7 +260,8 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .vazio{color:var(--mut);margin:14px 0 4px}
 .cnt{font-size:14px;color:var(--mut)}
 </style>
-  <section class="card" aria-labelledby="ltitle">
+  <section class="card fxcard" id="fixcard" aria-labelledby="fixt" hidden></section>
+  <section class="card" id="listcard" aria-labelledby="ltitle">
     <div class="lh"><h2 id="ltitle">Lançamentos do mês</h2><span class="cnt" id="cnt"></span></div>
     <div class="busca">
       <svg class="lupa" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5"/></svg>
@@ -724,11 +725,11 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=73"></script>
+<script type="module" src="./app.js?v=74"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
-#v-lancar>section:nth-of-type(2){position:relative}
+#v-lancar>#listcard{position:relative}
 .filtros{display:none;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
 .filtros.tem{display:flex}
 .fbt{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;min-height:36px;padding:0 12px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;max-width:100%}
@@ -779,7 +780,8 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
   .card{padding:22px}
   /* Lançar: formulário à esquerda, lançamentos em tabela à direita */
   #v-lancar>#formcard{grid-column:1;grid-row:1}
-  #v-lancar>section:nth-of-type(2){grid-column:2;grid-row:1/span 4}
+  #v-lancar>#listcard{grid-column:2;grid-row:1/span 5}
+  #v-lancar>#fixcard{grid-column:1}
   #v-lancar>.exp{grid-column:1}
   #v-faturas>section{grid-column:1}
   #v-cartoes>section{grid-column:1;grid-row:1}
@@ -919,6 +921,23 @@ body.arrastando{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .osh.ofx>b,.tpill.ofx{background:light-dark(#e3eafc,rgba(10,132,255,.2));color:light-dark(#1d3f9e,#6cb4ff)}
 .osh.ovr>b,.tpill.ovr{background:light-dark(#dcf3ee,rgba(48,209,160,.16));color:light-dark(#0b6b5e,#5fe0c4)}
 .pp div.eu{outline-color:var(--navy)}
+</style>
+<style>
+/* Contas fixas do mês ainda não lançadas (v74) */
+.fxcard[hidden]{display:none}
+.fxhead{display:flex;justify-content:space-between;align-items:flex-start;gap:10px}
+.fxhead h2{font-size:18px}
+.fxhead p{margin:3px 0 0;font-size:14px;color:var(--mut)}
+.fxtodas{display:block;width:100%;margin-top:12px;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 14px;font-size:15.5px;font-weight:700}
+.fxl{list-style:none;margin:10px 0 0;padding:0}
+.fxl li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center;padding:10px 0;border-top:1px solid var(--line)}
+.fxl b{display:block;font-size:15.5px}
+.fxl small{display:block;margin-top:2px;font-size:13px;color:var(--mut);overflow-wrap:anywhere}
+.fxl .fxv{font-size:15px;font-weight:700;white-space:nowrap}
+.fxb{border:1.5px solid var(--navy);background:none;color:light-dark(var(--navy),#64b5ff);border-radius:10px;min-height:38px;padding:0 12px;font-size:14px;font-weight:700}
+.fxb.abrir{border-color:var(--line);color:var(--ink)}
+.fxok{margin:0;font-size:14.5px;color:var(--mut)}
+.fxok b{color:light-dark(#2e7d32,#30d158)}
 </style>
 </body>
 </html>
