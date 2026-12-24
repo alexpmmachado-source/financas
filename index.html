@@ -94,6 +94,11 @@ main[hidden]{display:none!important}
 .two label{display:grid;gap:6px;font-size:14px;font-weight:700;color:var(--mut)}
 .two input{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;padding:0 12px;font-size:16px;font-weight:400;color:var(--ink);width:100%}
 @media(max-width:420px){.two{grid-template-columns:minmax(0,1fr)}}
+/* iPhone: o campo de data nativo ignora a largura e passa da borda; sem a aparência nativa ele respeita o 100% */
+@supports (-webkit-touch-callout:none){
+  input[type=date]{-webkit-appearance:none;appearance:none;display:flex;align-items:center;max-width:100%}
+  input[type=date]::-webkit-date-and-time-value{text-align:left;margin:0}
+}
 .err{color:#c62828;font-weight:700;margin:12px 0 0}
 .actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:18px}
 .actions button{border:1.5px solid var(--line);background:var(--card);border-radius:14px;min-height:48px;padding:0 18px;font-size:16px;font-weight:700}
@@ -640,6 +645,6 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=38"></script>
+<script type="module" src="./app.js?v=39"></script>
 </body>
 </html>
