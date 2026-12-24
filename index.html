@@ -511,7 +511,7 @@ button.pbtn:disabled{cursor:default;opacity:1}
     <p id="oedp"></p>
     <label class="money" style="margin-top:4px"><span>R$</span><button type="button" class="vin" id="oval" value="" data-ph="0,00" data-ok="Salvar" aria-label="Valor do orçamento"></button></label>
     <div class="seg" id="oesc" role="group" aria-label="Vale para"></div>
-    <label class="oauto" id="oautow" hidden><input type="checkbox" id="oauto"><span>Lançar sozinho como Entrada no 5º dia útil de cada mês</span></label>
+    <label class="oauto" id="oautow" hidden><input type="checkbox" id="oauto"><span id="oautot">Lançar sozinho como Entrada no 5º dia útil de cada mês</span></label>
     <p class="err" id="oerr" hidden></p>
     <div class="actions" style="margin-top:4px"><button class="primary" id="osalvar" type="button">Salvar</button><button id="opadrao" type="button" hidden>Voltar ao padrão</button><button id="ocancel" type="button">Cancelar</button></div>
   </div>
@@ -716,7 +716,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=77"></script>
+<script type="module" src="./app.js?v=78"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}

@@ -737,7 +737,7 @@ function painelOrc(L, V, tO) {
     const S = salarioDe(V, state.mes), dif = S.v - tO;
     sal = `<button type="button" class="pit pbt" id="osal" aria-label="Mudar o salário ${esc(dosNome(V))}"><div class="pt1"><span>Salário${LAPIS}</span><b>${S.def ? esc(brl.format(S.v)) : '<em>Informar</em>'}</b></div>` +
       (S.mes ? `<small><span class="mes">valor só de ${esc(mesNome)}</span></small>` : !S.def ? '<small>Toque para informar quanto entra por mês</small>' : '') +
-      (proxSalario(V) ? `<small>Entra sozinho no 5º dia útil · próximo ${esc(proxSalario(V).slice(8))}/${esc(proxSalario(V).slice(5, 7))}</small>` : '') + `</button>`;
+      ((x => x ? `<small>Entra sozinho · próximo ${esc(x.data.slice(8))}/${esc(x.data.slice(5, 7))}: ${esc(brl.format(x.valor))}</small>` : '')(proxSalario(V))) + `</button>`;
     tot = it('', 'Orçamento total', esc(brl.format(tO)), S.def && S.v > 0 ? (dif >= -0.004 ? 'Sobram ' + esc(brl.format(dif)) + ' do salário' : '<span class="neg">Passa ' + esc(brl.format(-dif)) + ' do salário</span>') : '');
   }
   return `<h3 class="ogt"><span>Resumo de ${esc(mesNome)}</span></h3><div class="painel">` + sal + tot +
@@ -1002,11 +1002,32 @@ function quintoDiaUtil(mes) {
   for (;;) { const wd = new Date(d + 'T12:00:00Z').getUTCDay(); if (wd !== 0 && wd !== 6 && !fer.has(d) && ++n === 5) return d; d = somaDias(d, 1); }
 }
 const autoSal = P => (SAL.auto && SAL.auto[P] && SAL.auto[P].ativo) ? SAL.auto[P] : null;
-function proxSalario(P) {   // próximo dia em que o salário entra sozinho
-  const a = autoSal(P); if (!a) return null;
+function diaUtilAntes(d) {   // o próprio dia, se for útil; senão o dia útil anterior mais próximo
+  for (;;) { const wd = new Date(d + 'T12:00:00Z').getUTCDay(); if (wd !== 0 && wd !== 6 && !feriados(Number(d.slice(0, 4))).has(d)) return d; d = somaDias(d, -1); }
+}
+/* Pagamentos de um mês. Sem "parcelas": tudo no 5º dia útil (Alex). Com parcelas (Mari: 3.800 no dia 15 e o resto do
+   salário no último dia), cada parte cai no dia marcado ou é antecipada para o dia útil anterior. */
+function pagamentosSal(P, mes, a) {
+  const sal = salarioDe(P, mes).v;
+  if (!a || !Array.isArray(a.parcelas) || !a.parcelas.length) return [{ k: mes, id: 'sal-' + P + '-' + mes, data: quintoDiaUtil(mes), valor: sal, nota: 'Salário' }];
+  const [y, m] = mes.split('-').map(Number), ult = new Date(y, m, 0).getDate(), n = a.parcelas.length;
+  const fixo = a.parcelas.filter(x => !x.resto).reduce((t, x) => t + (Number(x.valor) || 0), 0);
+  return a.parcelas.map((x, i) => {
+    const dia = x.dia === 'fim' ? ult : Math.min(ult, Number(x.dia) || 1);
+    return { k: mes + '#' + (i + 1), id: 'sal-' + P + '-' + mes + '-' + (i + 1), data: diaUtilAntes(mes + '-' + String(dia).padStart(2, '0')),
+      valor: Math.round((x.resto ? Math.max(0, sal - fixo) : Number(x.valor) || 0) * 100) / 100, nota: 'Salário (' + (i + 1) + '/' + n + ')' };
+  });
+}
+function proxSalarioDe(P, a) {   // próximo pagamento que entra sozinho
+  if (!a || !a.ativo) return null;
   let mes = hoje().slice(0, 7); if (a.desde && mes < a.desde) mes = a.desde;
-  for (let i = 0; i < 3; i++, mes = somaMes(mes, 1)) if (!(a.feitos || []).includes(mes)) return quintoDiaUtil(mes);
+  for (let i = 0; i < 3; i++, mes = somaMes(mes, 1)) for (const x of pagamentosSal(P, mes, a)) if (!(a.feitos || []).includes(x.k)) return x;
   return null;
+}
+const proxSalario = P => proxSalarioDe(P, autoSal(P));
+function descSal(a) {
+  if (!a || !Array.isArray(a.parcelas) || !a.parcelas.length) return 'no 5º dia útil de cada mês';
+  return a.parcelas.map(x => (x.resto ? 'o restante' : brl.format(Number(x.valor) || 0)) + (x.dia === 'fim' ? ' no último dia' : ' no dia ' + x.dia)).join(' e ') + ' (antecipa se não for dia útil)';
 }
 function lancaSalarios() {
   if (!canWrite || !loaded || !salAuto.servidor || !SAL.auto || salAuto.rodando) return;
@@ -1018,13 +1039,12 @@ function lancaSalariosAgora() {
   let n = 0;
   for (const P of ['Alex', 'Mari']) {
     const a = autoSal(P); if (!a || !/^\d{4}-\d{2}$/.test(a.desde || '')) continue;
-    for (let mes = a.desde, i = 0; mes <= h.slice(0, 7) && i < 24; mes = somaMes(mes, 1), i++) {
-      if ((novo.auto[P].feitos || []).includes(mes) || salAuto.postados.has(P + '|' + mes)) continue;
-      const d5 = quintoDiaUtil(mes), v = salarioDe(P, mes).v;
-      if (d5 > h || !(v > 0)) continue;
-      b.set(doc(fs, 'lancamentos', 'sal-' + P + '-' + mes), { aba: P, data: d5, mes, pagamento: 'Entrada', categoria: '', valor: Math.round(v * 100) / 100,
-        quem: P, nota: 'Salário', pessoa: '', auto: 'salario', criado: agora + n, atualizado: agora });
-      novo.auto[P].feitos = [...(novo.auto[P].feitos || []), mes].slice(-36); salAuto.postados.add(P + '|' + mes); n++;
+    for (let mes = a.desde, i = 0; mes <= h.slice(0, 7) && i < 24; mes = somaMes(mes, 1), i++) for (const x of pagamentosSal(P, mes, novo.auto[P])) {
+      if ((novo.auto[P].feitos || []).includes(x.k) || salAuto.postados.has(P + '|' + x.k)) continue;
+      if (x.data > h || !(x.valor > 0)) continue;
+      b.set(doc(fs, 'lancamentos', x.id), { aba: P, data: x.data, mes: x.data.slice(0, 7), pagamento: 'Entrada', categoria: '', valor: x.valor,
+        quem: P, nota: x.nota, pessoa: '', auto: 'salario', criado: agora + n, atualizado: agora });
+      novo.auto[P].feitos = [...(novo.auto[P].feitos || []), x.k].slice(-72); salAuto.postados.add(P + '|' + x.k); n++;
     }
   }
   if (!n) return;
@@ -1048,6 +1068,7 @@ function abrirSalario(P) {
   $('oval').value = S.def ? String(S.v).replace('.', ',') : '';
   $('opadrao').hidden = !S.mes; $('oerr').hidden = true;
   $('oauto').checked = !!autoSal(P); $('oautow').hidden = false;
+  $('oautot').textContent = 'Lançar sozinho como Entrada: ' + descSal(SAL.auto && SAL.auto[P]);
   renderOesc(); $('oed').hidden = false; focaValor();
 }
 function salvaSalario() {
@@ -1059,12 +1080,12 @@ function salvaSalario() {
   if (oed.esc === 'todos') { d.padrao[P] = val; tiraMes(); } else (d.meses[mes] = d.meses[mes] || {})[P] = val;
   // lançar sozinho no 5º dia útil: ao ligar, começa neste mês se o dia ainda não passou; senão, no mês que vem
   const ant = d.auto[P] || null, liga = $('oauto').checked;
-  if (liga) { const atual = hoje().slice(0, 7); d.auto[P] = { ...(ant || {}), ativo: true, desde: ant && ant.ativo && ant.desde ? ant.desde : (hoje() <= quintoDiaUtil(atual) ? atual : somaMes(atual, 1)) }; }
+  if (liga) { const atual = hoje().slice(0, 7), cfg = { ...(ant || {}), ativo: true, desde: atual, feitos: (ant && ant.feitos) || [] }; d.auto[P] = { ...cfg, desde: ant && ant.ativo && ant.desde ? ant.desde : (pagamentosSal(P, atual, cfg).some(x => x.data >= hoje()) ? atual : somaMes(atual, 1)) }; }
   else if (ant) d.auto[P] = { ...ant, ativo: false };
   grava(setDoc(doc(fs, 'config', 'salarios'), d));
   const esc = oed.esc; oed.sal = null; fecharOed();
   let prox = '';
-  if (liga) { const a = d.auto[P]; let m = hoje().slice(0, 7); if (m < a.desde) m = a.desde; while ((a.feitos || []).includes(m)) m = somaMes(m, 1); const q = quintoDiaUtil(m); prox = ' · entra sozinho dia ' + q.slice(8) + '/' + q.slice(5, 7); }
+  if (liga) { const q = proxSalarioDe(P, d.auto[P]); if (q) prox = ' · entra sozinho dia ' + q.data.slice(8) + '/' + q.data.slice(5, 7); }
   ofereceDesfazer('Salário ' + dosNome(P) + ': ' + brl.format(val) + (esc === 'todos' ? '' : ' só em ' + nomeMes(mes).split(' ')[0].toLowerCase()) + prox, () => grava(setDoc(doc(fs, 'config', 'salarios'), antes)));
 }
 $('opadrao').addEventListener('click', () => {
