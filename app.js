@@ -298,11 +298,19 @@ function calcGastos(mes) {
     for (const m of movs.values()) if (m.dono === dono && m.caixinha === nome && String(m.data).slice(0, 7) === mes) { if (m.tipo === 'Guardei') x += Number(m.valor) || 0; else if (m.tipo === 'Resgatei') x -= Number(m.valor) || 0; }
     return x;
   };
+  // Gasto de uma categoria = compras + o que foi guardado na caixinha no mês (já descontado o que foi resgatado).
+  // O resgate só desconta o que foi guardado: ele não "apaga" compras, que continuam sendo consumo (vão para a fatura).
+  const caixa = r => r.pagamento === 'Guardar' || r.pagamento === 'Resgatar';
+  const gasto = (compras, guardado) => compras + Math.max(0, guardado);
   for (const cat of casalCats) {
     const cxv = cxMes('Casal', cat);
-    let all = cxv, dois = cxv; const meu = { Alex: 0, Mari: 0 };
-    for (const r of list) if (r.categoria === cat) { const x = sg(r) * val(r); all += x; const w = q(r); if (w === 'Os dois') dois += x; else if (w in meu) meu[w] += x; }
-    G.casal[cat] = all; G.Alex[cat] = meu.Alex + share('Alex', cat) * dois; G.Mari[cat] = meu.Mari + share('Mari', cat) * dois;
+    const C = { all: 0, dois: 0, Alex: 0, Mari: 0 }, S = { all: cxv, dois: cxv, Alex: 0, Mari: 0 };
+    for (const r of list) if (r.categoria === cat) {
+      const alvo = caixa(r) ? S : C, x = sg(r) * val(r), w = q(r);
+      alvo.all += x; if (w === 'Os dois') alvo.dois += x; else if (w === 'Alex' || w === 'Mari') alvo[w] += x;
+    }
+    G.casal[cat] = gasto(C.all, S.all);
+    for (const P of ['Alex', 'Mari']) G[P][cat] = gasto(C[P] + share(P, cat) * C.dois, S[P] + share(P, cat) * S.dois);
   }
   { let tot = 0, dois = 0; const meu = { Alex: 0, Mari: 0 };
     for (const r of list) if (r.aba === 'Casal' && !String(r.pagamento).startsWith('Pagar') && !casalCats.includes(r.categoria)) { const x = val(r); tot += x; const w = q(r); if (w === 'Os dois') dois += x; else if (w in meu) meu[w] += x; }
@@ -310,7 +318,11 @@ function calcGastos(mes) {
   for (const P of ['Alex', 'Mari']) {
     const O = P === 'Alex' ? 'Mari' : 'Alex', dele = r => (r.aba === P && q(r) !== O) || (r.aba === O && q(r) === P);
     const ind = ordem(P).filter(c => c !== 'Outros Individual');
-    for (const cat of ind) { let x = cxMes(P, cat); for (const r of list) if (r.categoria === cat && dele(r)) x += sg(r) * val(r); G[P][cat] = x; }
+    for (const cat of ind) {
+      let c = 0, g = cxMes(P, cat);
+      for (const r of list) if (r.categoria === cat && dele(r)) { if (caixa(r)) g += sg(r) * val(r); else c += val(r); }
+      G[P][cat] = gasto(c, g);
+    }
     if (ordem(P).includes('Outros Individual')) {
       const excl = new Set([...ind, ...casalCats]); let x = 0;
       for (const r of list) { const pg = String(r.pagamento); if (pg === 'Entrada' || pg === 'Acerto' || pg.startsWith('Pagar')) continue; if (dele(r) && !excl.has(r.categoria)) x += val(r); }
