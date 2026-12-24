@@ -244,9 +244,9 @@ function textoBusca(r) {
     dd.slice(8) + '/' + dd.slice(5, 7) + '/' + dd.slice(0, 4), m ? MESES[m - 1] : '', r.parcelas > 1 ? 'parcelado parcela ' + r.parcela + '/' + r.parcelas : ''].join(' | '));
 }
 /* ---------- filtros da tabela de lançamentos (computador) ---------- */
-const SEMCAT = 'Sem categoria';
+const SEMCAT = 'Fora do orçamento';   // entradas, pagamento de fatura e compras sem categoria
 const FKEY = { categoria: r => r.categoria || SEMCAT, quem: r => r.quem || '—', pagamento: r => r.pagamento || '—' };
-const FNOME = { de: 'Data', categoria: 'Categoria', quem: 'Quem', pagamento: 'Pagamento', valor: 'Valor' };
+const FNOME = { de: 'Data', categoria: 'Categoria do orçamento', quem: 'Quem', pagamento: 'Pagamento', valor: 'Valor' };
 let baseFiltro = [], fTimer = 0;
 function filtrosAtivos() { const F = state.filt; return !!(F.categoria || F.quem || F.pagamento || F.vmin || F.vmax || F.de || F.ate); }
 function aplicaFiltros(list, exceto) {
