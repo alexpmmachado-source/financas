@@ -1165,13 +1165,17 @@ function renderCaixinhas(forcar) {
   $('cxvisao').innerHTML = segHTML(ABAS, V);
   if (!cxLoaded) { $('cxtot').textContent = '–'; $('cxgrupos').innerHTML = '<section class="card"><p class="vazio">Carregando caixinhas…</p></section>'; return; }
   const nomes = CAIXINHAS[V] || [];
-  let total = 0;
+  let total = 0, impostos = 0;
+  const cor = v => v < -0.004 ? 'neg' : v > 0.004 ? 'pos' : '';
   const lis = nomes.map(n => {
-    const { saldo, itens } = saldoCx(V, n); total += saldo;
+    const { saldo, itens } = saldoCx(V, n), imp = impostoCx(V, n), liq = saldo - imp;   // líquido = o que sai se resgatar hoje (sem IR e IOF)
+    total += saldo; impostos += imp;
     const aberta = !cx.edit && cx.aberta === V + '|' + n;
-    return `<li><button type="button" class="cxrow" data-cx="${esc(n)}" aria-expanded="${aberta}"><b>${esc(n)}</b><span class="${saldo < -0.004 ? 'neg' : ''}">${esc(brl.format(zero(saldo)))}</span></button>${aberta ? detalheCx(n, itens, V) : ''}</li>`;
+    return `<li><button type="button" class="cxrow" data-cx="${esc(n)}" aria-expanded="${aberta}"><b>${esc(n)}</b>` +
+      `<span class="cxval"><b class="${cor(liq)}">${esc(brl.format(zero(liq)))}</b>${imp >= 0.005 ? `<small>bruto ${esc(brl.format(zero(saldo)))}</small>` : ''}</span></button>${aberta ? detalheCx(n, itens, V) : ''}</li>`;
   }).join('');
-  $('cxtot').textContent = brl.format(zero(total)); $('cxtot').className = total < -0.004 ? 'neg' : '';
+  $('cxtot').innerHTML = esc(brl.format(zero(total - impostos))) + (impostos >= 0.005 ? `<small>bruto ${esc(brl.format(zero(total)))}</small>` : '');
+  $('cxtot').className = cor(total - impostos);
   const foco = document.activeElement;
   if (!forcar && foco && foco.tagName === 'INPUT' && $('cxgrupos').contains(foco)) return;
   const corpo = cx.edit && cx.edit.dono === V ? corpoEdicaoCx(V)
@@ -1652,6 +1656,10 @@ function liquidoCx(dono, nome) {
   }
   return { bruto, ir, iof, liq: bruto - ir - iof };
 }
+function impostoCx(V, nome) {   // IR + IOF que o banco desconta se resgatar hoje (só nas caixinhas que rendem)
+  if (!listaRend(V + '|' + nome).some(e => e.pct > 0)) return 0;
+  const l = liquidoCx(V, nome); return l ? l.ir + l.iof : 0;
+}
 function linhaRend(V, nome) {
   const lista = listaRend(V + '|' + nome), d0 = hoje(), p = taxaEm(lista, d0), prox = lista.find(e => e.de > d0);
   let txt, bt = 'Mudar';
@@ -1668,11 +1676,9 @@ function blocoRendimentos(V, nome, itens) {   // rendimentos à parte, um por m�
   const total = meses.reduce((t, x) => t + x.valor, 0), mostra = cx.rendTodos ? meses : meses.slice(0, 3);
   const li = mostra.map(x => `<li><span class="rm">${esc(mesCurto(x.mes + '-01'))}</span>` +
     `<span class="rn">${x.lancado ? '' : esc('até ' + dm(x.ate) + ' · entra em ' + dm(dia10(x.mes)))}</span><b>+ ${esc(brl.format(x.valor))}</b></li>`).join('');
-  const l = ligado ? liquidoCx(V, nome) : null;
   return `<div class="cxrendi"><p class="lbl">Rendimentos${meses.length ? `<b>+ ${esc(brl.format(total))}</b>` : ''}</p>` +
     (meses.length ? `<ul class="rendl">${li}</ul>` : '<p class="nota">O rendimento aparece aqui depois do próximo dia útil.</p>') +
-    (meses.length > 3 ? `<button type="button" class="lnk" data-acao="rendtodos">${cx.rendTodos ? 'Ver menos' : 'Ver todos os meses (' + meses.length + ')'}</button>` : '') +
-    (l && l.bruto > 0.004 ? `<p class="nota">Se resgatar hoje: ${esc(brl.format(l.liq))} (IR ${esc(brl.format(l.ir))}${l.iof >= 0.01 ? ' + IOF ' + esc(brl.format(l.iof)) : ''})</p>` : '') + `</div>`;
+    (meses.length > 3 ? `<button type="button" class="lnk" data-acao="rendtodos">${cx.rendTodos ? 'Ver menos' : 'Ver todos os meses (' + meses.length + ')'}</button>` : '') + `</div>`;
 }
 function abreEditorRend(V, nome) {
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }

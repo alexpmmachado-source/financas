@@ -419,6 +419,11 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .cxrow::after{content:'›';font-size:22px;color:var(--mut);transition:transform .15s}
 .cxrow[aria-expanded=true]::after{transform:rotate(90deg)}
 .cxrow b{flex:1}
+.cxrow .cxval{display:grid;justify-items:end;line-height:1.2}
+.cxrow .cxval b{flex:none;font-size:17px;font-weight:700;white-space:nowrap}
+.cxrow .cxval small,#cxtot small{display:block;font-size:12px;font-weight:500;color:var(--mut);white-space:nowrap}
+#cxtot small{font-size:13px;margin-top:2px}
+.pos{color:light-dark(#2e7d32,#7ed67f)}
 .cxdet{padding:0 2px 16px}
 .cxdet .chips{margin-top:2px}
 .cxdet .money{margin-top:14px}
@@ -660,7 +665,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=47"></script>
+<script type="module" src="./app.js?v=48"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
