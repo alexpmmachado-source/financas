@@ -182,7 +182,7 @@ function caixasDoLanc(f) {                     // caixinhas que um Guardar/Resga
   const res = [], q = f.quem || QUEM_PADRAO[f.aba] || 'Os dois';
   if ((CAIXINHAS.Casal || []).includes(f.cat)) res.push({ dono: 'Casal', nome: f.cat, w: 1 });
   for (const P of ['Alex', 'Mari']) if ((CAIXINHAS[P] || []).includes(f.cat)) {
-    const w = f.aba === P ? 1 : f.aba === 'Casal' ? (q === P ? 1 : q === 'Os dois' ? share(P, f.cat) : 0) : 0;
+    const w = f.aba === P ? 1 : f.aba === 'Casal' ? (q === P ? 1 : q === 'Os dois' ? share(P, f.cat, String(f.data || '').slice(0, 7) || state.mes) : 0) : 0;
     if (w) res.push({ dono: P, nome: f.cat, w });
   }
   return res;
@@ -417,7 +417,13 @@ $('busca').addEventListener('search', e => { if (!e.target.value) limpaBusca(); 
 $('blimpa').addEventListener('click', () => { limpaBusca(); $('busca').focus(); });
 $('bescopo').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.bescopo = b.dataset.v === 'Todos os meses' ? 'tudo' : 'mes'; state.sel = null; state.selDel = false; renderLista(); });
 const zero = x => Math.abs(x) < 0.005 ? 0 : x;
-function pctAlex(cat) { const c = divisao.categorias || {}; const v = c[cat]; return typeof v === 'number' ? v : (typeof divisao.padrao === 'number' ? divisao.padrao : 0.5); }
+function pctAlexDe(d, cat, mes) {
+  const m = mes || state.mes, x = d.meses && d.meses[cat] ? d.meses[cat][m] : undefined;
+  if (typeof x === 'number') return x;                                   // ajuste só deste mês
+  const v = (d.categorias || {})[cat];
+  return typeof v === 'number' ? v : (typeof d.padrao === 'number' ? d.padrao : 0.5);
+}
+function pctAlex(cat, mes) { return pctAlexDe(divisao, cat, mes); }
 function calcFaturas(mes) {
   const res = {};
   for (const c of CARTOES) res[c] = { Alex: 0, Mari: 0, compras: 0, pagos: 0, itens: [] };
@@ -429,8 +435,8 @@ function calcFaturas(mes) {
     else if (pag.startsWith('Pagar ') && CARTOES.includes(pag.slice(6))) { c = pag.slice(6); s = -1; }
     if (!c) continue;
     const v = Number(r.valor) || 0, q = r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
-    const pa = q === 'Alex' ? 1 : q === 'Os dois' ? pctAlex(r.categoria) : 0;
-    const pm = q === 'Mari' ? 1 : q === 'Os dois' ? 1 - pctAlex(r.categoria) : 0;
+    const pa = q === 'Alex' ? 1 : q === 'Os dois' ? pctAlex(r.categoria, r.mes) : 0;
+    const pm = q === 'Mari' ? 1 : q === 'Os dois' ? 1 - pctAlex(r.categoria, r.mes) : 0;
     res[c].Alex += v * s * pa; res[c].Mari += v * s * pm;
     if (s > 0) res[c].compras += v; else res[c].pagos += v;
     res[c].itens.push({ r, s });
@@ -440,7 +446,7 @@ function calcFaturas(mes) {
 function calcSaldo(P, mes) {
   const O = P === 'Alex' ? 'Mari' : 'Alex', ate = mes + '-31';
   const casalCats = ordem('casal').filter(c => c !== 'Outros Casal');
-  const parte = cat => casalCats.includes(cat) ? share(P, cat) : share(P, 'Outros Casal');
+  const parte = (cat, m) => casalCats.includes(cat) ? share(P, cat, m) : share(P, 'Outros Casal', m);
   let conta = 0;
   for (const r of rows.values()) {
     if (!(String(r.data) <= ate)) continue;
@@ -454,9 +460,9 @@ function calcSaldo(P, mes) {
     } else if (r.aba === O) {
       if (p === 'Acerto') conta += v;
     } else if (r.aba === 'Casal') {
-      if (sai) conta -= quem === P ? v : quem === O ? 0 : v * parte(r.categoria);
+      if (sai) conta -= quem === P ? v : quem === O ? 0 : v * parte(r.categoria, r.mes);
       if (p === 'Guardar' || p === 'Resgatar') {
-        const carga = quem === P ? 1 : quem === 'Os dois' ? share(P, r.categoria) : 0;
+        const carga = quem === P ? 1 : quem === 'Os dois' ? share(P, r.categoria, r.mes) : 0;
         conta += (p === 'Resgatar' ? 1 : -1) * v * carga;
       }
     }
@@ -467,14 +473,14 @@ function calcSaldo(P, mes) {
     if (!efeito) continue;
     const v = Number(m.valor) || 0;
     if (m.dono === P) conta += efeito * v;
-    else if (m.dono === 'Casal' && (CAIXINHAS.Casal || []).includes(m.caixinha)) conta += efeito * v * share(P, m.caixinha);
+    else if (m.dono === 'Casal' && (CAIXINHAS.Casal || []).includes(m.caixinha)) conta += efeito * v * share(P, m.caixinha, m.mes || String(m.data).slice(0, 7));
   }
   const f = calcFaturas(mes);
   let faturas = 0;
   for (const c of CARTOES) faturas += f[c][P];
   let caixinhas = 0;
   for (const n of CAIXINHAS[P] || []) caixinhas += saldoCx(P, n).saldo;
-  for (const n of CAIXINHAS.Casal || []) caixinhas += share(P, n) * saldoCx('Casal', n).saldo;
+  for (const n of CAIXINHAS.Casal || []) caixinhas += share(P, n, mes) * saldoCx('Casal', n).saldo;
   return { conta: zero(conta), faturas: zero(faturas), livre: zero(conta - faturas), caixinhas: zero(caixinhas) };
 }
 function renderSaldo() {
@@ -515,7 +521,7 @@ let fatAberta = null;
 function listaFatura(itens, V, soma) {
   const lis = itens.map(({ r, s }) => {
     const v = Number(r.valor) || 0, q = r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
-    const parte = V === 'total' ? 1 : V === 'Alex' ? (q === 'Alex' ? 1 : q === 'Os dois' ? pctAlex(r.categoria) : 0) : (q === 'Mari' ? 1 : q === 'Os dois' ? 1 - pctAlex(r.categoria) : 0);
+    const parte = V === 'total' ? 1 : V === 'Alex' ? (q === 'Alex' ? 1 : q === 'Os dois' ? pctAlex(r.categoria, r.mes) : 0) : (q === 'Mari' ? 1 : q === 'Os dois' ? 1 - pctAlex(r.categoria, r.mes) : 0);
     if (!parte) return '';
     const lista = r.aba === 'Casal' ? 'Lista do casal' : 'Lista ' + (r.aba === 'Alex' ? 'do Alex' : 'da Mari');
     const outro = (r.aba === 'Alex' || r.aba === 'Mari') && (q === 'Alex' || q === 'Mari') && q !== r.aba;
@@ -554,7 +560,7 @@ function orcEf(g, cat) {
   if (m && typeof m[cat] === 'number') return { v: m[cat], mes: true };
   return { v: valPadrao(g, cat), mes: false };
 }
-const share = (P, cat) => P === 'Alex' ? pctAlex(cat) : 1 - pctAlex(cat);
+const share = (P, cat, mes) => P === 'Alex' ? pctAlex(cat, mes) : 1 - pctAlex(cat, mes);
 function calcGastos(mes, ate) {
   const list = [...rows.values()].filter(r => r.mes === mes && (!ate || String(r.data) <= ate));
   const casalCats = ordem('casal').filter(c => c !== 'Outros Casal');
@@ -578,11 +584,11 @@ function calcGastos(mes, ate) {
       alvo.all += x; if (w === 'Os dois') alvo.dois += x; else if (w === 'Alex' || w === 'Mari') alvo[w] += x;
     }
     G.casal[cat] = gasto(C.all, S.all);
-    for (const P of ['Alex', 'Mari']) G[P][cat] = gasto(C[P] + share(P, cat) * C.dois, S[P] + share(P, cat) * S.dois);
+    for (const P of ['Alex', 'Mari']) G[P][cat] = gasto(C[P] + share(P, cat, mes) * C.dois, S[P] + share(P, cat, mes) * S.dois);
   }
   { let tot = 0, dois = 0; const meu = { Alex: 0, Mari: 0 };
     for (const r of list) if (r.aba === 'Casal' && !String(r.pagamento).startsWith('Pagar') && !casalCats.includes(r.categoria)) { const x = val(r); tot += x; const w = q(r); if (w === 'Os dois') dois += x; else if (w in meu) meu[w] += x; }
-    G.casal['Outros Casal'] = tot; G.Alex['Outros Casal'] = meu.Alex + share('Alex', 'Outros Casal') * dois; G.Mari['Outros Casal'] = meu.Mari + share('Mari', 'Outros Casal') * dois; }
+    G.casal['Outros Casal'] = tot; G.Alex['Outros Casal'] = meu.Alex + share('Alex', 'Outros Casal', mes) * dois; G.Mari['Outros Casal'] = meu.Mari + share('Mari', 'Outros Casal', mes) * dois; }
   for (const P of ['Alex', 'Mari']) {
     const O = P === 'Alex' ? 'Mari' : 'Alex', dele = r => (r.aba === P && q(r) !== O) || (r.aba === O && q(r) === P);
     const ind = ordem(P).filter(c => c !== 'Outros Individual');
@@ -632,7 +638,7 @@ function renderOrcamento(forcar) {
     html = bloco('Despesas do casal', 'casal', lis, tO);
   } else {
     let tC = 0;
-    const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; tC += o.v; soma('casal', cat, o.v, g); return linhaOrc('casal', cat, o, g); }).join('');
+    const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat, state.mes), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; tC += o.v; soma('casal', cat, o.v, g); return linhaOrc('casal', cat, o, g); }).join('');
     let tI = 0;
     const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; tI += o.v; soma(V, cat, o.v, g); return linhaOrc(V, cat, o, g); }).join('');
     html = bloco('Individual', V, lisI, tI) + bloco('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), 'casal', lisC, tC);
@@ -723,7 +729,39 @@ function abrirNova(key) {
   $('oedp').textContent = key === 'casal' ? 'Orçamento total do casal (pode deixar 0 e definir depois).' : 'Orçamento (pode deixar 0 e definir depois).';
   $('oval').value = '';
   $('opadrao').hidden = true; $('oerr').hidden = true;
-  renderOesc(); $('oed').hidden = false; $('ocatx').focus({ preventScroll: true });
+  mostraDivisao(); renderOesc(); $('oed').hidden = false; $('ocatx').focus({ preventScroll: true });
+}
+/* ---------- divisão Alex × Mari (barra no editor da categoria do casal) ---------- */
+function mostraDivisao() {
+  const casal = oed.g === 'casal';
+  $('odiv').hidden = !casal; if (!casal) return;
+  const p = oed.nova ? (typeof divisao.padrao === 'number' ? divisao.padrao : 0.5) : pctAlex(oed.cat, state.mes);
+  $('odr').value = String(Math.round(p * 100)); oed.div0 = Math.round(p * 100); oed.divMexeu = false;
+  pintaDivisao();
+}
+function pintaDivisao() {
+  const a = Number($('odr').value), v = num($('oval').value) || 0;
+  $('odr').style.setProperty('--p', a + '%');
+  $('odr').setAttribute('aria-valuetext', 'Alex ' + a + '%, Mari ' + (100 - a) + '%');
+  $('odA').textContent = 'Alex ' + a + '%'; $('odM').textContent = 'Mari ' + (100 - a) + '%';
+  $('odAv').textContent = brl.format(v * a / 100); $('odMv').textContent = brl.format(v * (100 - a) / 100);
+}
+$('odr').addEventListener('input', () => { oed.divMexeu = true; pintaDivisao(); });
+$('oval').addEventListener('input', () => { if (oed.g === 'casal') pintaDivisao(); });
+function salvaDivisao(cat, antigo, pct, esc) {   // grava a divisão como o valor: só neste mês ou em todos os meses
+  const mes = state.mes;
+  const d = { padrao: typeof divisao.padrao === 'number' ? divisao.padrao : 0.5, categorias: { ...(divisao.categorias || {}) }, meses: JSON.parse(JSON.stringify(divisao.meses || {})) };
+  if (antigo && antigo !== cat) {
+    if (antigo in d.categorias) { d.categorias[cat] = d.categorias[antigo]; delete d.categorias[antigo]; }
+    if (antigo in d.meses) { d.meses[cat] = d.meses[antigo]; delete d.meses[antigo]; }
+  }
+  const tira = () => { if (d.meses[cat]) { delete d.meses[cat][mes]; if (!Object.keys(d.meses[cat]).length) delete d.meses[cat]; } };
+  if (esc === 'todos') { d.categorias[cat] = pct; tira(); }
+  else {
+    const padraoCat = typeof d.categorias[cat] === 'number' ? d.categorias[cat] : d.padrao;
+    if (Math.abs(padraoCat - pct) < 0.001) tira(); else { d.meses[cat] = d.meses[cat] || {}; d.meses[cat][mes] = pct; }
+  }
+  grava(setDoc(doc(fs, 'config', 'divisao'), d));
 }
 function abrirOed(g, cat) {
   oed.nova = false;
@@ -738,8 +776,9 @@ function abrirOed(g, cat) {
     : 'Vale ' + brl.format(o.v) + ' em todos os meses (padrão).');
   oed.btn = null;
   $('oval').value = String(o.v).replace('.', ',');
-  $('opadrao').hidden = !o.mes; $('oerr').hidden = true;
-  renderOesc(); $('oed').hidden = false;
+  const divMes = g === 'casal' && divisao.meses && divisao.meses[cat] && typeof divisao.meses[cat][state.mes] === 'number';
+  $('opadrao').hidden = !(o.mes || divMes); $('oerr').hidden = true;
+  mostraDivisao(); renderOesc(); $('oed').hidden = false;
   focaValor();
 }
 // Põe o cursor no valor já selecionado (digitar substitui). setSelectionRange é o que funciona no iPhone.
@@ -756,7 +795,11 @@ $('ocatx').addEventListener('keydown', e => { if (e.key === 'Enter') { e.prevent
 $('osalvar').addEventListener('click', salvarOrc);
 $('opadrao').addEventListener('click', () => {
   const ref = orcRef(state.mes, oed.g, oed.cat), antes = orcDocs.get(ref.id), cat = oed.cat;
-  grava(deleteDoc(ref)); fecharOed();
+  if (oed.g === 'casal' && divisao.meses && divisao.meses[cat] && typeof divisao.meses[cat][state.mes] === 'number') {
+    const p = typeof (divisao.categorias || {})[cat] === 'number' ? divisao.categorias[cat] : divisao.padrao;
+    salvaDivisao(cat, null, p, 'mes');
+  }
+  if (antes) grava(deleteDoc(ref)); fecharOed();
   if (antes) ofereceDesfazer(cat + ' voltou ao padrão', () => grava(setDoc(ref, { ...antes }))); else toast(cat + ' voltou ao padrão');
 });
 function salvarOrc() {
@@ -770,6 +813,7 @@ function salvarOrc() {
     const erroNomes = checarNomes(oed.g, nomes);
     if (erroNomes) return erroOed(erroNomes);
     aplicarCategorias(oed.g, nomes, new Map());
+    if (oed.g === 'casal' && Number($('odr').value) !== oed.div0) salvaDivisao(nome, null, Number($('odr').value) / 100, 'todos');
     const val = Math.round(vn * 100) / 100;
     if (val > 0) {
       const base = { g: oed.g, cat: nome, valor: val, por: me || '', atualizado: new Date().toISOString() };
@@ -797,6 +841,10 @@ function salvarOrc() {
     }
   }
   const mudouValor = Math.abs(val - oed.v0) > 0.004 || (oed.esc === 'todos' && oed.mes0);
+  const novaDiv = oed.g === 'casal' ? Number($('odr').value) : null;
+  const divMes = oed.g === 'casal' && divisao.meses && divisao.meses[oed.cat] && typeof divisao.meses[oed.cat][state.mes] === 'number';
+  const mudouDiv = novaDiv != null && (novaDiv !== oed.div0 || (oed.esc === 'todos' && divMes));
+  if (mudouDiv) salvaDivisao(cat, oed.cat, novaDiv / 100, oed.esc);
   if (mudouValor) {
     const base = { g: oed.g, cat, valor: val, por: me || '', atualizado: new Date().toISOString() };
     if (oed.esc === 'todos') {
@@ -805,8 +853,10 @@ function salvarOrc() {
     } else grava(setDoc(orcRef(state.mes, oed.g, cat), { escopo: state.mes, ...base }));
   }
   const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
-  toast(renomeou && !mudouValor ? 'Categoria renomeada para ' + cat
-    : cat + ': ' + brl.format(val) + (oed.esc === 'todos' ? ' em todos os meses' : ' só em ' + mesNome));
+  const quando = oed.esc === 'todos' ? ' em todos os meses' : ' só em ' + mesNome;
+  toast(renomeou && !mudouValor && !mudouDiv ? 'Categoria renomeada para ' + cat
+    : !mudouValor && mudouDiv ? cat + ': Alex ' + novaDiv + '% e Mari ' + (100 - novaDiv) + '%' + quando
+    : cat + ': ' + brl.format(val) + (mudouDiv ? ' (Alex ' + novaDiv + '% e Mari ' + (100 - novaDiv) + '%)' : '') + quando);
   oed.cat = cat;
   fecharOed();
   if (renomeou) { renderOrcamento(true); renderForm(); }
@@ -1092,9 +1142,12 @@ function aplicarCategorias(key, nomes, ren) {
       }
     }
     if (key === 'casal') {
-      const cats = { ...(divisao.categorias || {}) }; let mudou = false;
-      for (const [a, b] of ren) if (a in cats) { cats[b] = cats[a]; delete cats[a]; mudou = true; }
-      if (mudou) ops.push(['set', doc(fs, 'config', 'divisao'), { padrao: divisao.padrao, categorias: cats }]);
+      const cats = { ...(divisao.categorias || {}) }, meses = JSON.parse(JSON.stringify(divisao.meses || {})); let mudou = false;
+      for (const [a, b] of ren) {
+        if (a in cats) { cats[b] = cats[a]; delete cats[a]; mudou = true; }
+        if (a in meses) { meses[b] = meses[a]; delete meses[a]; mudou = true; }
+      }
+      if (mudou) ops.push(['set', doc(fs, 'config', 'divisao'), { padrao: divisao.padrao, categorias: cats, meses }]);
     }
   }
   for (let i = 0; i < ops.length; i += 450) {
@@ -1125,7 +1178,7 @@ function itensCxBase(dono, nome, semId) {
     if (r.categoria !== nome || (r.pagamento !== 'Guardar' && r.pagamento !== 'Resgatar') || (semId && r.id === semId)) continue;
     let w = 0;
     if (dono === 'Casal' || r.aba === dono) w = 1;
-    else if (r.aba === 'Casal') { const q = r.quem || 'Os dois'; w = q === dono ? 1 : q === 'Os dois' ? share(dono, nome) : 0; }
+    else if (r.aba === 'Casal') { const q = r.quem || 'Os dois'; w = q === dono ? 1 : q === 'Os dois' ? share(dono, nome, r.mes) : 0; }
     if (!w) continue;
     const v = (r.pagamento === 'Guardar' ? 1 : -1) * (Number(r.valor) || 0) * w;
     saldo += v; itens.push({ tipo: r.pagamento === 'Guardar' ? 'Guardei' : 'Resgatei', data: r.data, nota: r.nota, valor: v, criado: r.criado || 0, lanc: true });
@@ -1363,8 +1416,9 @@ function conectar() {
   }, erroDados));
   unsubs.push(onSnapshot(doc(fs, 'config', 'divisao'), s => {
     const d = s.exists() ? s.data() : null;
-    divisao = d && typeof d === 'object' ? { padrao: typeof d.padrao === 'number' ? d.padrao : 0.5, categorias: d.categorias || {} } : { padrao: 0.5, categorias: {} };
-    agenda('faturas', 'orcamento');
+    divisao = d && typeof d === 'object' ? { padrao: typeof d.padrao === 'number' ? d.padrao : 0.5, categorias: d.categorias || {}, meses: d.meses && typeof d.meses === 'object' ? d.meses : {} } : { padrao: 0.5, categorias: {}, meses: {} };
+    agenda('faturas', 'orcamento', 'caixinhas');
+    if (!$('oed').hidden && oed.g === 'casal' && !oed.divMexeu) mostraDivisao();
   }, erroDados));
   unsubs.push(onSnapshot(doc(fs, 'config', 'listas'), s => {
     const d = s.exists() ? s.data() : null;

@@ -385,6 +385,21 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .orc li.sel,.orc li.sel+li{border-top-color:transparent}
 .onome{display:grid;gap:6px;font-size:14px;font-weight:700;color:var(--mut)}
 .onome[hidden]{display:none}
+.onrow{display:flex;gap:14px;align-items:flex-end}
+.onrow>*{flex:1 1 0;min-width:0}
+.odiv[hidden]{display:none}
+.odl{display:flex;justify-content:space-between;gap:6px;font-size:13px;font-weight:700;white-space:nowrap}
+.odl span:first-child{color:light-dark(var(--navy),#8fb0ff)}
+.odl span:last-child{color:light-dark(#c2185b,#ff8fbd)}
+.odv{font-weight:500;font-size:12px}
+.odv span:first-child,.odv span:last-child{color:var(--mut)}
+#odr{--p:50%;-webkit-appearance:none;appearance:none;display:block;width:100%;height:34px;margin:2px 0;background:transparent;cursor:pointer;touch-action:pan-y}
+#odr:focus{outline:none}
+#odr::-webkit-slider-runnable-track{height:10px;border-radius:999px;background:linear-gradient(90deg,light-dark(var(--navy),#3557b7) 0 var(--p),light-dark(#e2559a,#c2185b) var(--p) 100%)}
+#odr::-moz-range-track{height:10px;border-radius:999px;background:linear-gradient(90deg,light-dark(var(--navy),#3557b7) 0 var(--p),light-dark(#e2559a,#c2185b) var(--p) 100%)}
+#odr::-webkit-slider-thumb{-webkit-appearance:none;appearance:none;width:32px;height:32px;margin-top:-11px;border-radius:50%;border:2px solid light-dark(var(--navy),#8fb0ff);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23002060' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E") center/18px no-repeat;box-shadow:0 1px 5px rgba(0,0,0,.25)}
+#odr::-moz-range-thumb{width:28px;height:28px;border-radius:50%;border:2px solid light-dark(var(--navy),#8fb0ff);background:#fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23002060' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 7l-5 5 5 5M15 7l5 5-5 5'/%3E%3C/svg%3E") center/18px no-repeat;box-shadow:0 1px 5px rgba(0,0,0,.25)}
+#odr:focus-visible::-webkit-slider-thumb{outline:3px solid light-dark(rgba(0,32,96,.3),rgba(143,176,255,.5))}
 .onome input{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;padding:0 12px;font-size:17px;font-weight:400;color:var(--ink);width:100%}
 .orc .mes{font-size:12px;background:light-dark(#fff3cd,#4a3b00);color:light-dark(#6b4e00,#ffe08a);border-radius:99px;padding:1px 7px;margin-left:6px;font-weight:700}
 .ed{position:fixed;inset:0;z-index:12;background:rgba(0,10,40,.55);display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 50vh;overflow:auto;overscroll-behavior:contain}
@@ -469,7 +484,14 @@ button.pbtn:disabled{cursor:default;opacity:1}
 <div class="ed" id="oed" hidden role="dialog" aria-modal="true" aria-labelledby="oedt">
   <div>
     <h2 id="oedt">Editar categoria</h2>
-    <label class="onome" id="onomel">Categoria<input id="ocatx" maxlength="30" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+    <div class="onrow">
+      <label class="onome" id="onomel">Categoria<input id="ocatx" maxlength="30" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="next"></label>
+      <div class="odiv" id="odiv" hidden>
+        <div class="odl"><span id="odA">Alex 50%</span><span id="odM">Mari 50%</span></div>
+        <input type="range" id="odr" min="0" max="100" step="5" value="50" aria-label="Divisão entre Alex e Mari">
+        <div class="odl odv"><span id="odAv"></span><span id="odMv"></span></div>
+      </div>
+    </div>
     <p id="oedp"></p>
     <label class="money" style="margin-top:4px"><span>R$</span><button type="button" class="vin" id="oval" value="" data-ph="0,00" data-ok="Salvar" aria-label="Valor do orçamento"></button></label>
     <div class="seg" id="oesc" role="group" aria-label="Vale para"></div>
@@ -665,7 +687,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=51"></script>
+<script type="module" src="./app.js?v=52"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
