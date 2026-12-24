@@ -1100,12 +1100,12 @@ function salvarOrc() {
 }
 
 /* ---------- views ---------- */
-const abaAtual = () => ({ '#faturas': 'faturas', '#orcamento': 'orcamento', '#caixinhas': 'caixinhas' })[location.hash] || 'lancar';
+const abaAtual = () => ({ '#faturas': 'faturas', '#cartoes': 'cartoes', '#orcamento': 'orcamento', '#caixinhas': 'caixinhas' })[location.hash] || 'lancar';
 function renderView() {
   const v = abaAtual();
-  for (const k of ['lancar', 'faturas', 'orcamento', 'caixinhas']) { $('v-' + k).hidden = v !== k; $('t-' + k).setAttribute('aria-current', v === k ? 'page' : 'false'); }
+  for (const k of ['lancar', 'faturas', 'cartoes', 'orcamento', 'caixinhas']) { $('v-' + k).hidden = v !== k; $('t-' + k).setAttribute('aria-current', v === k ? 'page' : 'false'); }
   if (v === 'lancar' && sujo.delete('lista')) renderLista();
-  if (v === 'faturas') { sujo.delete('faturas'); renderFaturas(); }
+  if (v === 'faturas' || v === 'cartoes') { sujo.delete('faturas'); renderFaturas(); }   // Saldo e Cartões usam o mesmo cálculo
   if (v === 'orcamento') { sujo.delete('orcamento'); renderOrcamento(); }
   if (v === 'caixinhas') { sujo.delete('caixinhas'); renderCaixinhas(true); }
 }
@@ -1123,7 +1123,7 @@ function desenha() {
   const v = abaAtual();
   if (sujo.delete('topo')) renderTopo();
   if (sujo.delete('form')) renderForm();
-  for (const p of ['lista', 'faturas', 'orcamento', 'caixinhas']) if (ABA_DE[p] === v && sujo.delete(p)) DESENHO[p]();
+  for (const p of ['lista', 'faturas', 'orcamento', 'caixinhas']) if ((ABA_DE[p] === v || (p === 'faturas' && v === 'cartoes')) && sujo.delete(p)) DESENHO[p]();
 }
 function renderAll() { agenda('topo', 'form', 'lista', 'faturas', 'orcamento', 'caixinhas'); renderView(); }
 function status(t) { $('status').textContent = t; }
