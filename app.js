@@ -72,7 +72,7 @@ function somaMes(m, k) { let [y, mm] = m.split('-').map(Number); mm += k; while 
 
 let divisao = { padrao: 0.5, categorias: {} };
 /* Salário de cada um (config/salarios): padrao = todos os meses; meses['AAAA-MM'] = valor só daquele mês */
-let SAL = { padrao: {}, meses: {} };
+let SAL = { padrao: {}, meses: {}, auto: {} };
 function salarioDe(P, mes) {
   const m = SAL.meses && SAL.meses[mes] && SAL.meses[mes][P];
   if (typeof m === 'number') return { v: m, mes: true, def: true };
@@ -736,7 +736,8 @@ function painelOrc(L, V, tO) {
   } else {
     const S = salarioDe(V, state.mes), dif = S.v - tO;
     sal = `<button type="button" class="pit pbt" id="osal" aria-label="Mudar o salário ${esc(dosNome(V))}"><div class="pt1"><span>Salário${LAPIS}</span><b>${S.def ? esc(brl.format(S.v)) : '<em>Informar</em>'}</b></div>` +
-      (S.mes ? `<small><span class="mes">valor só de ${esc(mesNome)}</span></small>` : !S.def ? '<small>Toque para informar quanto entra por mês</small>' : '') + `</button>`;
+      (S.mes ? `<small><span class="mes">valor só de ${esc(mesNome)}</span></small>` : !S.def ? '<small>Toque para informar quanto entra por mês</small>' : '') +
+      (proxSalario(V) ? `<small>Entra sozinho no 5º dia útil · próximo ${esc(proxSalario(V).slice(8))}/${esc(proxSalario(V).slice(5, 7))}</small>` : '') + `</button>`;
     tot = it('', 'Orçamento total', esc(brl.format(tO)), S.def && S.v > 0 ? (dif >= -0.004 ? 'Sobram ' + esc(brl.format(dif)) + ' do salário' : '<span class="neg">Passa ' + esc(brl.format(-dif)) + ' do salário</span>') : '');
   }
   return `<h3 class="ogt"><span>Resumo de ${esc(mesNome)}</span></h3><div class="painel">` + sal + tot +
@@ -900,7 +901,7 @@ function arrFim() {
 $('ogrupos').addEventListener('click', e => { if (lp && lp.feito) { const vale = Date.now() < lp.ate; lp = null; if (vale) { e.preventDefault(); e.stopPropagation(); } } }, true);
 $('ogrupos').addEventListener('click', e => { const b = e.target.closest('button[data-nova]'); if (b) abrirNova(b.dataset.nova, b.dataset.tipo); });
 function abrirNova(key, tipo) {
-  oed.sal = null;
+  oed.sal = null; $('oautow').hidden = true;
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
   orcSel = null; orcSelDel = false; renderOrcamento(true);
   oed.nova = true; oed.g = key; oed.cat = ''; oed.esc = 'todos'; oed.v0 = 0; oed.mes0 = false; oed.btn = null;
@@ -946,7 +947,7 @@ function salvaDivisao(cat, antigo, pct, esc) {   // grava a divisão como o valo
   grava(setDoc(doc(fs, 'config', 'divisao'), d));
 }
 function abrirOed(g, cat) {
-  oed.sal = null; oed.nova = false; $('otipow').hidden = true;
+  oed.sal = null; oed.nova = false; $('otipow').hidden = true; $('oautow').hidden = true;
   oed.g = g; oed.cat = cat; oed.esc = 'mes';
   const o = orcEf(g, cat); oed.v0 = o.v; oed.mes0 = o.mes;
   const balde = ehBalde(cat);
@@ -980,6 +981,57 @@ $('oval').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventD
 $('ocatx').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); focaValor(); } });
 $('osalvar').addEventListener('click', salvarOrc);
 $('oresumo').addEventListener('click', e => { if (e.target.closest('#osal')) abrirSalario(state.ovisao || me || 'Casal'); });
+/* ---------- salário automático: entra como "Entrada" no 5º dia útil de cada mês ----------
+   Dia útil = segunda a sexta, sem feriado nacional nem os dias em que os bancos fecham (Carnaval, Sexta-feira Santa,
+   Corpus Christi). Um lançamento por mês com id fixo (sal-Alex-AAAA-MM), para dois aparelhos não lançarem em dobro;
+   o mês fica anotado em config/salarios.auto, então se o lançamento for apagado ele não volta sozinho. */
+const salAuto = { servidor: false, rodando: false, postados: new Set() };   // postados: o que este aparelho já lançou nesta sessão
+const feriadosCache = {};
+function feriados(ano) {
+  if (feriadosCache[ano]) return feriadosCache[ano];
+  const a = ano % 19, b = Math.floor(ano / 100), c = ano % 100, d = Math.floor(b / 4), e = b % 4, f = Math.floor((b + 8) / 25), g = Math.floor((b - f + 1) / 3),
+    h = (19 * a + b - d - g + 15) % 30, i = Math.floor(c / 4), k = c % 4, l = (32 + 2 * e + 2 * i - h - k) % 7, m = Math.floor((a + 11 * h + 22 * l) / 451),
+    mp = Math.floor((h + l - 7 * m + 114) / 31), dp = ((h + l - 7 * m + 114) % 31) + 1;
+  const pascoa = ano + '-' + String(mp).padStart(2, '0') + '-' + String(dp).padStart(2, '0');
+  const fixos = ['01-01', '04-21', '05-01', '09-07', '10-12', '11-02', '11-15', '11-20', '12-25'].map(x => ano + '-' + x);
+  return (feriadosCache[ano] = new Set([...fixos, ...[-48, -47, -2, 60].map(n => somaDias(pascoa, n))]));   // Carnaval (seg e ter), Sexta Santa, Corpus Christi
+}
+function quintoDiaUtil(mes) {
+  const fer = feriados(Number(mes.slice(0, 4)));
+  let d = mes + '-01', n = 0;
+  for (;;) { const wd = new Date(d + 'T12:00:00Z').getUTCDay(); if (wd !== 0 && wd !== 6 && !fer.has(d) && ++n === 5) return d; d = somaDias(d, 1); }
+}
+const autoSal = P => (SAL.auto && SAL.auto[P] && SAL.auto[P].ativo) ? SAL.auto[P] : null;
+function proxSalario(P) {   // próximo dia em que o salário entra sozinho
+  const a = autoSal(P); if (!a) return null;
+  let mes = hoje().slice(0, 7); if (a.desde && mes < a.desde) mes = a.desde;
+  for (let i = 0; i < 3; i++, mes = somaMes(mes, 1)) if (!(a.feitos || []).includes(mes)) return quintoDiaUtil(mes);
+  return null;
+}
+function lancaSalarios() {
+  if (!canWrite || !loaded || !salAuto.servidor || !SAL.auto || salAuto.rodando) return;
+  salAuto.rodando = true;
+  try { lancaSalariosAgora(); } finally { salAuto.rodando = false; }
+}
+function lancaSalariosAgora() {
+  const h = hoje(), b = writeBatch(fs), novo = JSON.parse(JSON.stringify(SAL)), agora = Date.now();
+  let n = 0;
+  for (const P of ['Alex', 'Mari']) {
+    const a = autoSal(P); if (!a || !/^\d{4}-\d{2}$/.test(a.desde || '')) continue;
+    for (let mes = a.desde, i = 0; mes <= h.slice(0, 7) && i < 24; mes = somaMes(mes, 1), i++) {
+      if ((novo.auto[P].feitos || []).includes(mes) || salAuto.postados.has(P + '|' + mes)) continue;
+      const d5 = quintoDiaUtil(mes), v = salarioDe(P, mes).v;
+      if (d5 > h || !(v > 0)) continue;
+      b.set(doc(fs, 'lancamentos', 'sal-' + P + '-' + mes), { aba: P, data: d5, mes, pagamento: 'Entrada', categoria: '', valor: Math.round(v * 100) / 100,
+        quem: P, nota: 'Salário', pessoa: '', auto: 'salario', criado: agora + n, atualizado: agora });
+      novo.auto[P].feitos = [...(novo.auto[P].feitos || []), mes].slice(-36); salAuto.postados.add(P + '|' + mes); n++;
+    }
+  }
+  if (!n) return;
+  b.set(doc(fs, 'config', 'salarios'), novo);
+  grava(b.commit());
+}
+setInterval(lancaSalarios, 30 * 60 * 1000);   // app aberto de um dia para o outro
 function abrirSalario(P) {
   if (P !== 'Alex' && P !== 'Mari') return;
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
@@ -995,22 +1047,29 @@ function abrirSalario(P) {
     : 'Vale ' + brl.format(S.v) + ' em todos os meses.';
   $('oval').value = S.def ? String(S.v).replace('.', ',') : '';
   $('opadrao').hidden = !S.mes; $('oerr').hidden = true;
+  $('oauto').checked = !!autoSal(P); $('oautow').hidden = false;
   renderOesc(); $('oed').hidden = false; focaValor();
 }
 function salvaSalario() {
   const P = oed.sal, v = num($('oval').value), mes = state.mes;
   if (!(v >= 0)) { $('oerr').textContent = 'Digite um valor.'; $('oerr').hidden = false; return; }
   const val = Math.round(v * 100) / 100, antes = JSON.parse(JSON.stringify(SAL));
-  const d = { padrao: { ...(SAL.padrao || {}) }, meses: JSON.parse(JSON.stringify(SAL.meses || {})) };
+  const d = { padrao: { ...(SAL.padrao || {}) }, meses: JSON.parse(JSON.stringify(SAL.meses || {})), auto: JSON.parse(JSON.stringify(SAL.auto || {})) };
   const tiraMes = () => { if (d.meses[mes]) { delete d.meses[mes][P]; if (!Object.keys(d.meses[mes]).length) delete d.meses[mes]; } };
   if (oed.esc === 'todos') { d.padrao[P] = val; tiraMes(); } else (d.meses[mes] = d.meses[mes] || {})[P] = val;
+  // lançar sozinho no 5º dia útil: ao ligar, começa neste mês se o dia ainda não passou; senão, no mês que vem
+  const ant = d.auto[P] || null, liga = $('oauto').checked;
+  if (liga) { const atual = hoje().slice(0, 7); d.auto[P] = { ...(ant || {}), ativo: true, desde: ant && ant.ativo && ant.desde ? ant.desde : (hoje() <= quintoDiaUtil(atual) ? atual : somaMes(atual, 1)) }; }
+  else if (ant) d.auto[P] = { ...ant, ativo: false };
   grava(setDoc(doc(fs, 'config', 'salarios'), d));
-  oed.sal = null; fecharOed();
-  ofereceDesfazer('Salário ' + dosNome(P) + ': ' + brl.format(val) + (oed.esc === 'todos' ? '' : ' só em ' + nomeMes(mes).split(' ')[0].toLowerCase()), () => grava(setDoc(doc(fs, 'config', 'salarios'), antes)));
+  const esc = oed.esc; oed.sal = null; fecharOed();
+  let prox = '';
+  if (liga) { const a = d.auto[P]; let m = hoje().slice(0, 7); if (m < a.desde) m = a.desde; while ((a.feitos || []).includes(m)) m = somaMes(m, 1); const q = quintoDiaUtil(m); prox = ' · entra sozinho dia ' + q.slice(8) + '/' + q.slice(5, 7); }
+  ofereceDesfazer('Salário ' + dosNome(P) + ': ' + brl.format(val) + (esc === 'todos' ? '' : ' só em ' + nomeMes(mes).split(' ')[0].toLowerCase()) + prox, () => grava(setDoc(doc(fs, 'config', 'salarios'), antes)));
 }
 $('opadrao').addEventListener('click', () => {
   if (oed.sal) {
-    const P = oed.sal, mes = state.mes, antes = JSON.parse(JSON.stringify(SAL)), d = JSON.parse(JSON.stringify({ padrao: SAL.padrao || {}, meses: SAL.meses || {} }));
+    const P = oed.sal, mes = state.mes, antes = JSON.parse(JSON.stringify(SAL)), d = JSON.parse(JSON.stringify({ padrao: SAL.padrao || {}, meses: SAL.meses || {}, auto: SAL.auto || {} }));
     if (d.meses[mes]) { delete d.meses[mes][P]; if (!Object.keys(d.meses[mes]).length) delete d.meses[mes]; }
     grava(setDoc(doc(fs, 'config', 'salarios'), d)); oed.sal = null; fecharOed();
     ofereceDesfazer('Salário ' + dosNome(P) + ' voltou ao padrão', () => grava(setDoc(doc(fs, 'config', 'salarios'), antes)));
@@ -1662,7 +1721,7 @@ function conectar() {
     if (state.sel && !rows.has(state.sel)) { state.sel = null; state.selDel = false; }
     atualizaStatus();
     if (muds.length || loaded !== antes) agenda('topo', 'lista', 'faturas', 'orcamento', 'caixinhas');
-    if (loaded) { talvezCopia(); atualizaRend(); }
+    if (loaded) { talvezCopia(); atualizaRend(); lancaSalarios(); }
   }, e => { clearTimeout(timer); loaded = true; erroDados(e); agenda('lista'); }));
   unsubs.push(onSnapshot(doc(fs, 'config', 'caixinhas'), s => {
     const d = s.exists() ? s.data() : null;
@@ -1683,10 +1742,11 @@ function conectar() {
     if (!s.metadata.fromCache) rend.servidor = true;
     agenda('caixinhas'); atualizaRend();
   }, erroDados));
-  unsubs.push(onSnapshot(doc(fs, 'config', 'salarios'), s => {
+  unsubs.push(onSnapshot(doc(fs, 'config', 'salarios'), { includeMetadataChanges: true }, s => {
     const d = s.exists() ? s.data() : null;
-    SAL = { padrao: d && d.padrao && typeof d.padrao === 'object' ? d.padrao : {}, meses: d && d.meses && typeof d.meses === 'object' ? d.meses : {} };
-    agenda('orcamento');
+    SAL = { padrao: d && d.padrao && typeof d.padrao === 'object' ? d.padrao : {}, meses: d && d.meses && typeof d.meses === 'object' ? d.meses : {}, auto: d && d.auto && typeof d.auto === 'object' ? d.auto : {} };
+    if (!s.metadata.fromCache) salAuto.servidor = true;
+    agenda('orcamento'); lancaSalarios();
   }, erroDados));
   unsubs.push(onSnapshot(doc(fs, 'config', 'divisao'), s => {
     const d = s.exists() ? s.data() : null;
@@ -2142,7 +2202,7 @@ async function restaurarCopia(item) {
   bk.conf = null; renderCopias();
   toast('Cópia de ' + quandoTxt(item.quando) + ' restaurada. A situação anterior ficou guardada como cópia.');
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { talvezCopia(); atualizaRend(); } });   // app que ficou aberto de um dia para o outro
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { talvezCopia(); atualizaRend(); lancaSalarios(); } });   // app que ficou aberto de um dia para o outro
 $('bkver').addEventListener('click', () => { bk.aberta = !bk.aberta; bk.conf = null; renderCopias(); });
 $('bklista').addEventListener('click', e => {
   const b = e.target.closest('button[data-bk]'); if (!b) return;
