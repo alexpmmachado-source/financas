@@ -121,7 +121,8 @@ function renderForm() {
   const grupoPag = p => p === 'Guardar' || p === 'Resgatar' ? 0 : CARTOES.includes(p) ? 2 : 1;
   const posConta = p => p === 'Entrada' ? 0 : p === 'Débito' ? 1 : 2;
   const gp = [[], [], []];
-  for (const p of L.pags) gp[grupoPag(p)].push(p);
+  // pagamento de fatura agora é feito no próprio cartão (aba Saldo); aqui só aparece ao editar um lançamento antigo de "Pagar"
+  for (const p of L.pags) if (!String(p).startsWith('Pagar ') || p === f.pag) gp[grupoPag(p)].push(p);
   gp[0].sort((a, b) => (a === 'Guardar' ? 0 : 1) - (b === 'Guardar' ? 0 : 1));
   gp[1].sort((a, b) => posConta(a) - posConta(b) || COL.compare(a, b));
   gp[2].sort((a, b) => CARTOES.indexOf(a) - CARTOES.indexOf(b));
