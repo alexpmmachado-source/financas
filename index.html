@@ -714,7 +714,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=68"></script>
+<script type="module" src="./app.js?v=69"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -840,6 +840,10 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .tipol .seg{margin-top:0}
 .og .edfoot{margin:10px 0 6px}
 .ovz{margin:10px 2px 6px;font-size:13.5px;color:var(--mut)}
+/* faixa entre fixos e variáveis, de ponta a ponta do card */
+.og{--cp:18px}
+.odivisor{height:8px;margin:14px calc(-1 * var(--cp)) 2px;background:var(--soft);border-top:1px solid var(--line);border-bottom:1px solid var(--line)}
+@media (min-width:960px){.og{--cp:22px}}
 .orc .orow{position:relative;overflow:hidden;padding:11px 2px;gap:7px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .o1{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:10px}
 .o1>b{font-size:15.5px;font-weight:700;line-height:1.25}

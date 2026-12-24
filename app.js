@@ -716,7 +716,7 @@ function renderOrcamento(forcar) {
       return `<div class="osec"><div class="osh"><span><b>${fx ? 'Fixos' : 'Variáveis'}</b>${esc(brl.format(t))}</span></div>` +
         `<ul class="orc" data-fixo="${fx ? 1 : 0}">${sub.map(r => r.html).join('')}</ul>` + (sub.length ? '' : `<p class="ovz">Nenhuma categoria ${nome}.</p>`) + `</div>`;
     };
-    return grupo(titulo, parte(true) + parte(false) +
+    return grupo(titulo, parte(true) + '<div class="odivisor" aria-hidden="true"></div>' + parte(false) +
       `<div class="edfoot"><button type="button" class="mais" data-nova="${esc(key)}" aria-label="Adicionar categoria ${esc(dosNome(key))}">+</button></div>`, its.reduce((x, r) => x + r.o, 0));
   };
   if (V === 'Casal') {
