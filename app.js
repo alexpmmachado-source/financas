@@ -108,7 +108,7 @@ function renderForm() {
   gp[1].sort((a, b) => posConta(a) - posConta(b) || COL.compare(a, b));
   gp[2].sort((a, b) => CARTOES.indexOf(a) - CARTOES.indexOf(b));
   const btnPag = p => `<button type="button" data-v="${esc(p)}" aria-pressed="${p === f.pag}" style="--c:${esc(corPag(p))};--fg:${fgPag(p)}">${esc(p)}</button>`;
-  $('pags').innerHTML = colunas([['Caixinhas', gp[0].map(btnPag).join('')], ['Conta', gp[1].map(btnPag).join('')], ['Cartões', gp[2].map(btnPag).join('')]]);
+  $('pags').innerHTML = colunas([['Conta', gp[1].map(btnPag).join('')], ['Cartões', gp[2].map(btnPag).join('')], ['Caixinhas', gp[0].map(btnPag).join('')]]);
   $('quem').innerHTML = segHTML(QUEM, f.ok.quem ? f.quem : '');
   $('semcat').setAttribute('aria-pressed', String(f.ok.cat && !f.cat));
   if ($('valor').value !== f.valor) $('valor').value = f.valor;
