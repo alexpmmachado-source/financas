@@ -714,7 +714,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=69"></script>
+<script type="module" src="./app.js?v=70"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -832,9 +832,13 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .pit small .mes{display:inline-block;margin:2px 0 0;font-size:11.5px;background:light-dark(#fff3cd,#4a3b00);color:light-dark(#6b4e00,#ffe08a);border-radius:99px;padding:1px 8px;font-weight:700}
 .og{padding-top:16px;padding-bottom:8px}
 .ogt{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;font-size:17px;line-height:1.25}
-.osh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
-.osh span{font-size:13.5px;color:var(--mut);white-space:nowrap}
-.osh span b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;margin-right:8px}
+.osh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 0;padding-bottom:8px;border-bottom:1px solid var(--line)}
+/* títulos Fixos / Variáveis em destaque: etiqueta colorida + subtotal forte */
+.osh>b{display:inline-flex;align-items:center;gap:7px;font-size:13px;font-weight:800;letter-spacing:.06em;text-transform:uppercase;padding:5px 12px 5px 10px;border-radius:999px}
+.osh>b::before{content:'';width:8px;height:8px;border-radius:50%;background:currentColor}
+.osh.ofx>b{background:light-dark(#e3eafc,#22305a);color:light-dark(#1d3f9e,#a9c0ff)}
+.osh.ovr>b{background:light-dark(#dcf3ee,#113a35);color:light-dark(#0b6b5e,#7fdcc9)}
+.osh>span{font-size:15px;font-weight:700;color:var(--ink);white-space:nowrap}
 .tipol{display:grid;gap:6px;margin-top:14px;font-size:14px;font-weight:700;color:var(--mut)}
 .tipol[hidden]{display:none}
 .tipol .seg{margin-top:0}
@@ -866,7 +870,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .osec::before{content:'';position:absolute;inset:-4px -10px -6px;border-radius:18px;background:var(--halo);opacity:0;transform:scale(.92);transition:opacity .18s,transform .3s cubic-bezier(.34,1.56,.64,1);pointer-events:none;z-index:0}
 .og.arr .osec.recebe::before{opacity:1;transform:none}
 @media (prefers-reduced-motion:reduce){.osec::before{transition:opacity .18s}}
-.og.arr .osec.recebe .osh b{color:light-dark(var(--navy),#8fb0ff)}
+.og.arr .osec.recebe .osh>b{box-shadow:0 0 0 2px currentColor}
 body.arrastando{-webkit-user-select:none;user-select:none;cursor:grabbing}
 @keyframes enche{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .orc li.mudou .orow{animation:mudou 1.4s ease-out}

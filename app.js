@@ -713,7 +713,7 @@ function renderOrcamento(forcar) {
   const bloco = (titulo, key, its) => {
     const parte = fx => {
       const sub = its.filter(r => r.fixo === fx), t = sub.reduce((x, r) => x + r.o, 0), nome = fx ? 'fixa' : 'variável';
-      return `<div class="osec"><div class="osh"><span><b>${fx ? 'Fixos' : 'Variáveis'}</b>${esc(brl.format(t))}</span></div>` +
+      return `<div class="osec"><div class="osh ${fx ? 'ofx' : 'ovr'}"><b>${fx ? 'Fixos' : 'Variáveis'}</b><span>${esc(brl.format(t))}</span></div>` +
         `<ul class="orc" data-fixo="${fx ? 1 : 0}">${sub.map(r => r.html).join('')}</ul>` + (sub.length ? '' : `<p class="ovz">Nenhuma categoria ${nome}.</p>`) + `</div>`;
     };
     return grupo(titulo, parte(true) + '<div class="odivisor" aria-hidden="true"></div>' + parte(false) +
