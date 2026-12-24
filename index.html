@@ -269,6 +269,12 @@ button.pbtn:disabled{cursor:default;opacity:1}
     <p>Baixe os lançamentos, separados por lista, para colar na planilha ou guardar uma cópia.</p>
     <div class="actions"><button id="xmes" type="button">Baixar este mês</button><button id="xtudo" type="button">Baixar tudo</button></div>
   </section>
+  <section class="card exp" aria-labelledby="bktitle">
+    <h2 id="bktitle">Cópias de segurança</h2>
+    <p id="bkinfo">O app faz sozinho uma cópia por dia, quando abre com internet.</p>
+    <button type="button" class="bkver" id="bkver" aria-expanded="false" hidden>Ver cópias</button>
+    <ul class="bklista" id="bklista" hidden></ul>
+  </section>
 </main>
 
 <style>
@@ -461,6 +467,7 @@ button.pbtn:disabled{cursor:default;opacity:1}
     <button type="button" tabindex="-1" data-t="0" class="tzero">0</button>
   </div>
 </div>
+<div class="novav desfaz" id="desfaz" hidden role="status"><span id="desfazt"></span><button type="button" id="desfazb">Desfazer</button></div>
 <div class="novav" id="novav" hidden role="status"><span>Nova versão do app pronta.</span><button type="button" id="novavb">Atualizar</button></div>
 <div class="hud" id="hud" hidden role="status" aria-live="polite">
   <div class="hudbox">
@@ -500,6 +507,19 @@ button:not(:disabled):active,.tabs a:active{transform:scale(.95)}
 @keyframes abre{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 .novav{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:25;display:flex;align-items:center;gap:12px;background:var(--navy);color:#fff;border-radius:14px;padding:8px 8px 8px 16px;box-shadow:0 8px 28px rgba(0,0,0,.3);font-size:15px;width:max-content;max-width:calc(100% - 24px)}
 .novav[hidden]{display:none}
+.desfaz{z-index:27;background:#14161a}
+.desfaz button{color:#14161a}
+body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bottom,0px))}
+.com-teclado .desfaz{bottom:calc(var(--tech,280px) + 12px)}
+.bkver{margin-top:12px;border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:44px;padding:0 16px;font-size:15px;font-weight:700;color:var(--ink)}
+.bkver[hidden],.bklista[hidden]{display:none}
+.bklista{list-style:none;margin:12px 0 0;padding:0}
+.bklista li{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 0;border-top:1px solid var(--line)}
+.bklista li div{min-width:0}
+.bklista b{display:block;font-size:15px}
+.bklista span{display:block;font-size:13px;color:var(--mut)}
+.bklista button{flex:none;border:1.5px solid var(--line);background:var(--card);border-radius:10px;min-height:40px;padding:0 12px;font-size:14px;font-weight:700;color:var(--ink);max-width:56%}
+.bklista button.conf{background:#c62828;border-color:#c62828;color:#fff}
 /* visor de valor + teclado numérico do app */
 .vin{display:block;text-align:left;color:var(--ink);line-height:1.15;min-height:1.15em;cursor:text;white-space:nowrap;overflow:hidden;border-radius:6px}
 .vin::before{content:attr(value)}
@@ -612,6 +632,6 @@ button:not(:disabled):active,.tabs a:active{transform:scale(.95)}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=33"></script>
+<script type="module" src="./app.js?v=34"></script>
 </body>
 </html>

@@ -572,10 +572,10 @@ $('ogrupos').addEventListener('click', e => {
     const g = lin.dataset.g, cat = lin.dataset.c;
     if (lin.dataset.lin === 'editar') { orcSel = null; orcSelDel = false; renderOrcamento(true); abrirOed(g, cat); return; }
     if (!orcSelDel) { orcSelDel = true; renderOrcamento(true); return; }
-    const nomes = gruposCats()[g].filter(c => c !== cat);
+    const nomes = gruposCats()[g].filter(c => c !== cat), antes = listasDoc ? JSON.parse(JSON.stringify(listasDoc)) : null;
     aplicarCategorias(g, nomes, new Map());
     orcSel = null; orcSelDel = false;
-    toast('Categoria ' + cat + ' excluída');
+    ofereceDesfazer('Categoria ' + cat + ' excluída', () => { if (antes) grava(setDoc(doc(fs, 'config', 'listas'), antes)); });
     renderOrcamento(true); renderForm();
     return;
   }
@@ -627,8 +627,9 @@ $('oval').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventD
 $('ocatx').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); focaValor(); } });
 $('osalvar').addEventListener('click', salvarOrc);
 $('opadrao').addEventListener('click', () => {
-  grava(deleteDoc(orcRef(state.mes, oed.g, oed.cat)));
-  toast(oed.cat + ' voltou ao padrão'); fecharOed();
+  const ref = orcRef(state.mes, oed.g, oed.cat), antes = orcDocs.get(ref.id), cat = oed.cat;
+  grava(deleteDoc(ref)); fecharOed();
+  if (antes) ofereceDesfazer(cat + ' voltou ao padrão', () => grava(setDoc(ref, { ...antes }))); else toast(cat + ' voltou ao padrão');
 });
 function salvarOrc() {
   const erroOed = t => { $('oerr').textContent = t; $('oerr').hidden = false; };
@@ -836,17 +837,18 @@ $('lista').addEventListener('click', e => {
     state.sel = state.sel === r.id ? null : r.id; state.selDel = false; renderLista(); return;
   }
   if (b.dataset.acao === 'excluirtodas') {
-    const todas = [...rows.values()].filter(x => r.grupo && x.grupo === r.grupo), bt = writeBatch(fs);
+    const todas = [...rows.values()].filter(x => r.grupo && x.grupo === r.grupo), bt = writeBatch(fs), copias = todas.map(x => ({ ...x }));
     for (const x of todas) bt.delete(doc(fs, 'lancamentos', x.id));
     grava(bt.commit());
     if (state.edit && todas.some(x => x.id === state.edit)) { state.edit = null; state.form = novoForm(state.form.aba); renderForm(); }
-    state.sel = null; state.selDel = false; toast(todas.length + ' parcelas excluídas'); renderLista(); return;
+    state.sel = null; state.selDel = false; ofereceDesfazer(todas.length + ' parcelas excluídas', () => restauraDocs('lancamentos', copias)); renderLista(); return;
   }
   if (b.dataset.acao === 'excluir') {
     if (!state.selDel) { state.selDel = true; renderLista(); return; }
+    const copia = { ...r };
     grava(deleteDoc(doc(fs, 'lancamentos', r.id)));
     if (state.edit === r.id) { state.edit = null; state.form = novoForm(state.form.aba); renderForm(); }
-    state.sel = null; state.selDel = false; toast('Lançamento excluído'); renderLista(); return;
+    state.sel = null; state.selDel = false; ofereceDesfazer('Lançamento excluído', () => restauraDocs('lancamentos', [copia])); renderLista(); return;
   }
   state.sel = null; state.selDel = false; renderLista();
   state.edit = r.id;
@@ -1065,7 +1067,9 @@ $('cxgrupos').addEventListener('click', e => {
   if (b.dataset.tipo) { cx.form.tipo = b.dataset.tipo; renderCaixinhas(true); return; }
   if (b.dataset.del) {
     if (cx.del !== b.dataset.del) { cx.del = b.dataset.del; renderCaixinhas(true); return; }
-    grava(deleteDoc(doc(fs, 'movimentos', b.dataset.del))); cx.del = null; toast('Movimento apagado'); return;
+    const m = movs.get(b.dataset.del), copia = m ? { ...m } : null;
+    grava(deleteDoc(doc(fs, 'movimentos', b.dataset.del))); cx.del = null;
+    ofereceDesfazer('Movimento apagado', () => { if (copia) restauraDocs('movimentos', [copia]); }); return;
   }
   if (b.dataset.add) { cx.edit.itens.push({ nome: b.dataset.add, del: false, nova: true }); renderCaixinhas(true); return; }
   const acao = b.dataset.acao, i = Number(b.dataset.i);
@@ -1078,9 +1082,12 @@ $('cxgrupos').addEventListener('click', e => {
   else if (acao === 'cxdesfazer') { cx.edit.itens[i].del = false; renderCaixinhas(true); }
   else if (acao === 'cxcancelar') { cx.edit = null; renderCaixinhas(true); }
   else if (acao === 'cxsalvarlista') {
-    const lista = cx.edit.itens.filter(it => !it.del).map(it => it.nome);
+    const lista = cx.edit.itens.filter(it => !it.del).map(it => it.nome), antes = JSON.parse(JSON.stringify(CAIXINHAS));
+    const tirou = (CAIXINHAS[cx.edit.dono] || []).some(n => !lista.includes(n));
     grava(setDoc(doc(fs, 'config', 'caixinhas'), { ...CAIXINHAS, [cx.edit.dono]: lista }));
-    cx.edit = null; toast('Caixinhas salvas'); renderCaixinhas(true);
+    cx.edit = null;
+    if (tirou) ofereceDesfazer('Caixinhas salvas', () => grava(setDoc(doc(fs, 'config', 'caixinhas'), antes))); else toast('Caixinhas salvas');
+    renderCaixinhas(true);
   }
 });
 $('cxgrupos').addEventListener('input', e => {
@@ -1149,6 +1156,7 @@ function erroDados(e) {
   atualizaStatus();
 }
 function pararDados() {
+  bk.indice = null; bk.servidor = false; bk.lancOk = false; bk.feita = ''; bk.aberta = false; bk.conf = null; clearTimeout(bk.timer);
   for (const u of unsubs) { try { u(); } catch (_) {} }
   unsubs = [];
   rows.clear(); orcDocs.clear(); rebuildOrc(); movs.clear(); cxLoaded = false; cx.aberta = null; cx.edit = null;
@@ -1163,12 +1171,13 @@ function conectar() {
       if (ch.type === 'removed') rows.delete(ch.doc.id);
       else rows.set(ch.doc.id, { ...ch.doc.data(), id: ch.doc.id });
     }
-    pendente = snap.metadata.hasPendingWrites;
+    pendente = snap.metadata.hasPendingWrites; bk.lancOk = !snap.metadata.fromCache;
     if (!snap.metadata.fromCache || !navigator.onLine) { loaded = true; clearTimeout(timer); }
     if (state.edit && !rows.has(state.edit)) { state.edit = null; renderForm(); }
     if (state.sel && !rows.has(state.sel)) { state.sel = null; state.selDel = false; }
     atualizaStatus();
     if (muds.length || loaded !== antes) agenda('topo', 'lista', 'faturas', 'orcamento', 'caixinhas');
+    if (loaded) talvezCopia();
   }, e => { clearTimeout(timer); loaded = true; erroDados(e); agenda('lista'); }));
   unsubs.push(onSnapshot(doc(fs, 'config', 'caixinhas'), s => {
     const d = s.exists() ? s.data() : null;
@@ -1178,7 +1187,7 @@ function conectar() {
   }, erroDados));
   unsubs.push(onSnapshot(collection(fs, 'movimentos'), snap => {
     for (const ch of snap.docChanges()) { if (ch.type === 'removed') movs.delete(ch.doc.id); else movs.set(ch.doc.id, { ...ch.doc.data(), id: ch.doc.id }); }
-    cxLoaded = true; agenda('caixinhas', 'orcamento', 'faturas');
+    cxLoaded = true; agenda('caixinhas', 'orcamento', 'faturas'); talvezCopia();
   }, e => { cxLoaded = true; agenda('caixinhas'); erroDados(e); }));
   unsubs.push(onSnapshot(doc(fs, 'config', 'divisao'), s => {
     const d = s.exists() ? s.data() : null;
@@ -1205,9 +1214,14 @@ function conectar() {
     if (!s.metadata.fromCache || s.exists()) pessoasCarregadas = true;
     defineMe();
   }, erroDados));
+  unsubs.push(onSnapshot(doc(fs, 'config', 'backups'), s => {
+    bk.indice = s.exists() ? s.data() : { lista: [] };
+    if (!s.metadata.fromCache) bk.servidor = true;
+    renderCopias(); talvezCopia();
+  }, erroDados));
   unsubs.push(onSnapshot(collection(fs, 'orcamentos'), snap => {
     for (const ch of snap.docChanges()) { if (ch.type === 'removed') orcDocs.delete(ch.doc.id); else orcDocs.set(ch.doc.id, ch.doc.data()); }
-    rebuildOrc(); orcLoaded = true; agenda('orcamento');
+    rebuildOrc(); orcLoaded = true; agenda('orcamento'); talvezCopia();
   }, e => { orcLoaded = true; agenda('orcamento'); erroDados(e); }));
   defineMe();
   atualizaStatus();
@@ -1319,6 +1333,120 @@ onAuthStateChanged(auth, async user => {
   }
   $('verif').hidden = true;
   conectar();
+});
+
+/* ---------- desfazer (alguns segundos depois de excluir) ---------- */
+let desfazT = 0, desfazFn = null;
+function ofereceDesfazer(texto, fn) {
+  desfazFn = fn; $('desfazt').textContent = texto; $('desfaz').hidden = false;
+  clearTimeout(desfazT); desfazT = setTimeout(() => { $('desfaz').hidden = true; desfazFn = null; }, 7000);
+}
+$('desfazb').addEventListener('click', () => {
+  const fn = desfazFn; desfazFn = null; clearTimeout(desfazT); $('desfaz').hidden = true;
+  if (fn) { fn(); toast('Desfeito'); }
+});
+const semId = o => { const { id, ...r } = o; return r; };
+function restauraDocs(col, lista) {
+  for (let i = 0; i < lista.length; i += 450) {
+    const b = writeBatch(fs);
+    for (const x of lista.slice(i, i + 450)) b.set(doc(fs, col, x.id), semId(x));
+    grava(b.commit());
+  }
+}
+
+/* ---------- cópias de segurança ----------
+   Uma por dia, feita sozinha quando o app abre com internet; guarda as 14 últimas dentro do próprio Firebase
+   (config/backups = índice; config/bk-AAAA-MM-DD-N = conteúdo, em partes se ficar grande). */
+const BK_MAX = 14, BK_PARTE = 300000;   // 300 mil caracteres ficam sempre abaixo do limite de 1 MB por documento
+const bk = { indice: null, servidor: false, lancOk: false, feita: '', timer: 0, aberta: false, conf: null };
+function dadosAtuais() {
+  return { v: 1, quando: Date.now(), lancamentos: [...rows.values()], movimentos: [...movs.values()],
+    orcamentos: [...orcDocs].map(([id, d]) => ({ id, ...d })),
+    config: { listas: listasDoc, divisao, caixinhas: CAIXINHAS } };
+}
+function salvaCopia(id, motivo) {
+  const d = dadosAtuais(), txt = JSON.stringify(d), partes = Math.max(1, Math.ceil(txt.length / BK_PARTE));
+  const lista = ((bk.indice && bk.indice.lista) || []).filter(x => x.id !== id);
+  lista.unshift({ id, quando: d.quando, motivo, partes, por: me || '', n: { l: d.lancamentos.length, m: d.movimentos.length, o: d.orcamentos.length } });
+  const fica = lista.slice(0, BK_MAX), sai = lista.slice(BK_MAX), b = writeBatch(fs);
+  for (let i = 0; i < partes; i++) b.set(doc(fs, 'config', id + '-' + i), { txt: txt.slice(i * BK_PARTE, (i + 1) * BK_PARTE) });
+  for (const x of sai) for (let i = 0; i < (x.partes || 1); i++) b.delete(doc(fs, 'config', x.id + '-' + i));
+  b.set(doc(fs, 'config', 'backups'), { lista: fica });
+  grava(b.commit());
+  bk.indice = { lista: fica }; renderCopias();
+}
+function talvezCopia() {
+  clearTimeout(bk.timer);
+  bk.timer = setTimeout(() => {
+    const id = 'bk-' + hoje();
+    if (bk.feita === id || !bk.servidor || !bk.lancOk || !loaded || !orcLoaded || !cxLoaded || !listasDoc || !navigator.onLine || !canWrite || acessoNegado || !rows.size) return;
+    bk.feita = id;
+    if (!((bk.indice && bk.indice.lista) || []).some(x => x.id === id)) salvaCopia(id, 'automática');
+  }, 4000);
+}
+function quandoTxt(ms) {
+  const d = new Date(ms), dia = d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()), h = pad(d.getHours()) + ':' + pad(d.getMinutes());
+  const ontem = new Date(); ontem.setDate(ontem.getDate() - 1);
+  const ont = ontem.getFullYear() + '-' + pad(ontem.getMonth() + 1) + '-' + pad(ontem.getDate());
+  return (dia === hoje() ? 'hoje' : dia === ont ? 'ontem' : pad(d.getDate()) + '/' + pad(d.getMonth() + 1)) + ' às ' + h;
+}
+function renderCopias() {
+  const lista = (bk.indice && bk.indice.lista) || [];
+  $('bkinfo').textContent = 'O app faz sozinho uma cópia por dia, quando abre com internet, e guarda as ' + BK_MAX + ' últimas. ' +
+    (lista.length ? 'Última: ' + quandoTxt(lista[0].quando) + '.' : 'A primeira sai na próxima vez que o app abrir com internet.');
+  $('bkver').hidden = !lista.length; $('bkver').setAttribute('aria-expanded', String(bk.aberta));
+  $('bkver').textContent = bk.aberta ? 'Esconder cópias' : 'Ver cópias (' + lista.length + ')';
+  $('bklista').hidden = !bk.aberta;
+  if (!bk.aberta) return;
+  $('bklista').innerHTML = lista.map(x => `<li><div><b>${esc(quandoTxt(x.quando))}</b><span>${esc(x.n ? x.n.l + ' lançamentos · ' + x.n.m + ' movimentos' : '')}${x.motivo === 'antes de restaurar' ? ' · antes de restaurar' : ''}</span></div>` +
+    (canWrite ? `<button type="button" class="${bk.conf === x.id ? 'conf' : ''}" data-bk="${esc(x.id)}">${bk.conf === x.id ? 'Toque de novo para restaurar' : 'Restaurar'}</button>` : '') + `</li>`).join('');
+}
+function lerDoc(id) {
+  return new Promise((ok, no) => {
+    let feito = false, u = null;
+    u = onSnapshot(doc(fs, 'config', id), s => {
+      if (feito || (s.metadata.fromCache && navigator.onLine && !s.exists())) return;
+      feito = true; setTimeout(() => u && u(), 0); ok(s.exists() ? s.data() : null);
+    }, e => { if (!feito) { feito = true; no(e); } });
+  });
+}
+async function restaurarCopia(item) {
+  if (!navigator.onLine) { toast('Precisa de internet para restaurar uma cópia.'); return; }
+  toast('Lendo a cópia…');
+  let txt = '';
+  try {
+    for (let i = 0; i < (item.partes || 1); i++) { const d = await lerDoc(item.id + '-' + i); if (!d || typeof d.txt !== 'string') throw new Error('parte'); txt += d.txt; }
+  } catch (_) { toast('Não consegui ler essa cópia.'); return; }
+  let d; try { d = JSON.parse(txt); } catch (_) { toast('Essa cópia está danificada.'); return; }
+  salvaCopia('bk-' + hoje() + '-antes-' + Date.now().toString(36), 'antes de restaurar');   // dá para voltar atrás
+  const ops = [];
+  const sync = (col, atuais, novos) => {
+    const ids = new Set(novos.map(x => x.id));
+    for (const id of atuais) if (!ids.has(id)) ops.push(['del', doc(fs, col, id)]);
+    for (const x of novos) ops.push(['set', doc(fs, col, x.id), semId(x)]);
+  };
+  sync('lancamentos', [...rows.keys()], d.lancamentos || []);
+  sync('movimentos', [...movs.keys()], d.movimentos || []);
+  sync('orcamentos', [...orcDocs.keys()], d.orcamentos || []);
+  const c = d.config || {};
+  if (c.listas) ops.push(['set', doc(fs, 'config', 'listas'), c.listas]);
+  if (c.divisao) ops.push(['set', doc(fs, 'config', 'divisao'), c.divisao]);
+  if (c.caixinhas) ops.push(['set', doc(fs, 'config', 'caixinhas'), c.caixinhas]);
+  for (let i = 0; i < ops.length; i += 450) {
+    const b = writeBatch(fs);
+    for (const [k, ref, x] of ops.slice(i, i + 450)) { if (k === 'set') b.set(ref, x); else b.delete(ref); }
+    grava(b.commit());
+  }
+  bk.conf = null; renderCopias();
+  toast('Cópia de ' + quandoTxt(item.quando) + ' restaurada. A situação anterior ficou guardada como cópia.');
+}
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') talvezCopia(); });   // app que ficou aberto de um dia para o outro
+$('bkver').addEventListener('click', () => { bk.aberta = !bk.aberta; bk.conf = null; renderCopias(); });
+$('bklista').addEventListener('click', e => {
+  const b = e.target.closest('button[data-bk]'); if (!b) return;
+  const item = ((bk.indice && bk.indice.lista) || []).find(x => x.id === b.dataset.bk); if (!item) return;
+  if (bk.conf !== item.id) { bk.conf = item.id; renderCopias(); return; }
+  restaurarCopia(item);
 });
 
 /* ---------- teclado numérico do app ----------
