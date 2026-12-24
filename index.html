@@ -688,7 +688,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=62"></script>
+<script type="module" src="./app.js?v=63"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -827,10 +827,15 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .orc li.arrastando{opacity:.35}
 .orc li.arrastando .orow{background:var(--soft)}
 .fantul{position:fixed;z-index:60;margin:0;pointer-events:none}
-.fantul li{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,10,40,.3);padding:0 8px;transform:scale(1.02);transition:transform .28s cubic-bezier(.34,1.56,.64,1),box-shadow .2s,border-color .2s}
-.fantul.outra li{transform:scale(1.1);border:2px solid light-dark(#3b5bb5,#8fb0ff);box-shadow:0 18px 44px rgba(0,10,40,.42)}
-@media (prefers-reduced-motion:reduce){.fantul li{transition:none}}
-.og.arr .osec.alvo .osh b{color:light-dark(var(--navy),#8fb0ff)}
+.fantul li{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,10,40,.3);padding:0 8px;transform:scale(1.02)}
+/* parte que vai receber a categoria arrastada: fundo fosco que se expande (como criar pasta no iPhone) */
+:root{--halo:light-dark(rgba(20,26,40,.09),rgba(0,0,0,.42))}
+.osec{position:relative}
+.osec>*{position:relative;z-index:1}
+.osec::before{content:'';position:absolute;inset:-4px -10px -6px;border-radius:18px;background:var(--halo);opacity:0;transform:scale(.92);transition:opacity .18s,transform .3s cubic-bezier(.34,1.56,.64,1);pointer-events:none;z-index:0}
+.og.arr .osec.recebe::before{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){.osec::before{transition:opacity .18s}}
+.og.arr .osec.recebe .osh b{color:light-dark(var(--navy),#8fb0ff)}
 body.arrastando{-webkit-user-select:none;user-select:none;cursor:grabbing}
 @keyframes enche{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .orc li.mudou .orow{animation:mudou 1.4s ease-out}

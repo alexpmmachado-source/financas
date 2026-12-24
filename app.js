@@ -815,8 +815,8 @@ function posiciona() {
   const ul = sec.querySelector('ul.orc');
   const antes = [...ul.children].filter(x => x !== li).find(x => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; }) || null;
   if (li.parentNode !== ul || li.nextSibling !== antes) ul.insertBefore(li, antes);
-  for (const s of secs) { const vz = s.querySelector('.ovz'); if (vz) vz.hidden = !!s.querySelector('ul.orc > li'); s.classList.toggle('alvo', s === sec); }
-  arr.fant.classList.toggle('outra', (ul.dataset.fixo === '1') !== arr.fixo0);   // em cima da outra parte: a categoria cresce
+  const outra = (ul.dataset.fixo === '1') !== arr.fixo0;   // em cima da outra parte: ela se expande, como pasta no iPhone
+  for (const s of secs) { const vz = s.querySelector('.ovz'); if (vz) vz.hidden = !!s.querySelector('ul.orc > li'); s.classList.toggle('recebe', outra && s === sec); }
 }
 function arrRola() {   // perto da borda da tela, rola sozinho
   if (!arr) return;
