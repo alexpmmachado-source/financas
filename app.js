@@ -1168,11 +1168,12 @@ function renderCaixinhas(forcar) {
   let total = 0, impostos = 0;
   const cor = v => v < -0.004 ? 'neg' : v > 0.004 ? 'pos' : '';
   const lis = nomes.map(n => {
-    const { saldo, itens } = saldoCx(V, n), imp = impostoCx(V, n), liq = saldo - imp;   // líquido = o que sai se resgatar hoje (sem IR e IOF)
-    total += saldo; impostos += imp;
+    const { saldo, itens } = saldoCx(V, n), l = liquidoCx(V, n);   // líquido = o que sai se resgatar hoje (sem IR e IOF), pela conta do banco
+    const bruto = l ? l.bruto : saldo, liq = l ? l.liq : saldo, imp = bruto - liq;
+    total += bruto; impostos += imp;
     const aberta = !cx.edit && cx.aberta === V + '|' + n;
     return `<li><button type="button" class="cxrow" data-cx="${esc(n)}" aria-expanded="${aberta}"><b>${esc(n)}</b>` +
-      `<span class="cxval"><b class="${cor(liq)}">${esc(brl.format(zero(liq)))}</b>${imp >= 0.005 ? `<small>bruto ${esc(brl.format(zero(saldo)))}</small>` : ''}</span></button>${aberta ? detalheCx(n, itens, V) : ''}</li>`;
+      `<span class="cxval"><b class="${cor(liq)}">${esc(brl.format(zero(liq)))}</b>${imp >= 0.005 ? `<small>bruto ${esc(brl.format(zero(bruto)))}</small>` : ''}</span></button>${aberta ? detalheCx(n, itens, V) : ''}</li>`;
   }).join('');
   $('cxtot').innerHTML = esc(brl.format(zero(total - impostos))) + (impostos >= 0.005 ? `<small>bruto ${esc(brl.format(zero(total)))}</small>` : '');
   $('cxtot').className = cor(total - impostos);
@@ -1559,25 +1560,38 @@ function buscaCDI(de, forcar) {
   })();
   return rend.buscando;
 }
-function calculaRend(dono, nome, lista, cdi) {
-  // rendimento de cada mês (em reais), dia a dia: o saldo no fim do dia rende o CDI daquele dia útil
-  const ini = lista.find(e => e.pct > 0), meses = new Map();
-  if (!ini || !cdi || !cdi.ultimo) return meses;
-  const fl = new Map();
-  for (const it of itensCxBase(dono, nome).itens) if (!it.auto) { const d = String(it.data); fl.set(d, (fl.get(d) || 0) + Math.round(it.valor * 100)); }
-  let cent = 0; for (const [d, v] of fl) if (d < ini.de) cent += v;
-  let saldo = cent / 100;
+/* Conta igual à do banco (conferida com o C6): cada entrada é uma aplicação com a própria data e todas rendem o mesmo %
+   do CDI por dia útil. Bruto = soma de cada aplicação truncada no centavo. Líquido = cada aplicação arredondada no centavo,
+   menos IOF e IR calculados sobre o rendimento já arredondado e truncados. O rendimento de cada mês é a diferença do bruto
+   entre os fins de mês, então a soma dos "Rendeu" fecha exatamente com o bruto do banco. Resgates saem das mais antigas. */
+const tr2 = x => Math.floor(x * 100 + 1e-6) / 100;
+function simulaCx(dono, nome, lista, cdi) {
+  const out = { meses: new Map(), ap: [] }, ini = lista.find(e => e.pct > 0);
+  if (!ini || !cdi || !cdi.ultimo) return out;
+  const fl = itensCxBase(dono, nome).itens.filter(it => !it.auto).map(it => ({ d: String(it.data), v: round2(it.valor) }))
+    .sort((a, b) => cmp(a.d, b.d) || b.v - a.v);
+  const ap = out.ap;
+  const mov = m => {
+    if (m.v > 0) { ap.push({ d: m.d, prin: m.v, bruto: m.v }); return; }
+    let r = -m.v;
+    for (const a of ap) { if (r <= 0) break; if (a.bruto <= 0) continue; const t = Math.min(r, a.bruto); a.prin *= (a.bruto - t) / a.bruto; a.bruto -= t; r -= t; }
+  };
+  const G = () => ap.reduce((s, a) => s + (a.bruto > 0 ? tr2(a.bruto) : 0), 0);
+  let i = 0;
+  while (i < fl.length && fl[i].d < ini.de) mov(fl[i++]);
+  let mes = ini.de.slice(0, 7), base = G(), fluxo = 0, ultimo = null;
+  const fecha = () => { const y = round2(G() - base - fluxo); if (ultimo && y >= 0.01) out.meses.set(mes, { valor: y, data: ultimo }); };
   for (let d = ini.de; d <= cdi.ultimo; d = somaDias(d, 1)) {
-    saldo += (fl.get(d) || 0) / 100;
+    if (d.slice(0, 7) !== mes) { fecha(); base = G(); fluxo = 0; mes = d.slice(0, 7); ultimo = null; }
+    while (i < fl.length && fl[i].d === d) { fluxo += fl[i].v; mov(fl[i++]); }
     const t = cdi.dias[d], p = taxaEm(lista, d);
-    if (t == null || !(p > 0) || !(saldo > 0)) continue;
-    const y = saldo * (t / 100) * (p / 100);
-    saldo += y;
-    const m = d.slice(0, 7), a = meses.get(m) || { valor: 0, data: d };
-    a.valor += y; a.data = d; meses.set(m, a);
+    if (t != null && p > 0 && ap.some(a => a.bruto > 0.004)) { for (const a of ap) if (a.bruto > 0) a.bruto *= 1 + (t / 100) * (p / 100); ultimo = d; }
   }
-  return meses;
+  fecha();
+  while (i < fl.length) mov(fl[i++]);
+  return out;
 }
+function calculaRend(dono, nome, lista, cdi) { return simulaCx(dono, nome, lista, cdi).meses; }
 function atualizaRend() {
   clearTimeout(rend.timer);
   rend.timer = setTimeout(async () => {
@@ -1630,35 +1644,16 @@ const IOF_TAB = [100, 96, 93, 90, 86, 83, 80, 76, 73, 70, 66, 63, 60, 56, 53, 50
 const taxaIR = dias => dias <= 180 ? 0.225 : dias <= 360 ? 0.20 : dias <= 720 ? 0.175 : 0.15;
 const diasEntre = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.parse(a + 'T12:00:00Z')) / 864e5);
 function liquidoCx(dono, nome) {
-  const lista = listaRend(dono + '|' + nome), cdi = rend.cdi, ini = lista.find(e => e.pct > 0);
-  if (!ini || !cdi || !cdi.ultimo) return null;
-  const fl = itensCxBase(dono, nome).itens.filter(it => !it.auto).map(it => ({ d: String(it.data), v: Math.round(it.valor * 100) / 100 }))
-    .sort((a, b) => cmp(a.d, b.d) || b.v - a.v);
-  const ap = [];
-  const mov = m => {
-    if (m.v > 0) { ap.push({ d: m.d, prin: m.v, bruto: m.v }); return; }
-    let r = -m.v;
-    for (const a of ap) { if (r <= 0) break; if (a.bruto <= 0) continue; const t = Math.min(r, a.bruto); a.prin *= (a.bruto - t) / a.bruto; a.bruto -= t; r -= t; }
-  };
-  let i = 0;
-  for (let d = fl.length && fl[0].d < ini.de ? fl[0].d : ini.de; d <= cdi.ultimo; d = somaDias(d, 1)) {
-    while (i < fl.length && fl[i].d === d) mov(fl[i++]);
-    const t = cdi.dias[d], p = taxaEm(lista, d);
-    if (t != null && p > 0) for (const a of ap) a.bruto *= 1 + (t / 100) * (p / 100);
-  }
-  while (i < fl.length) mov(fl[i++]);
-  const hj = hoje(); let bruto = 0, ir = 0, iof = 0;
-  for (const a of ap) {
+  const lista = listaRend(dono + '|' + nome);
+  if (!lista.some(e => e.pct > 0) || !rend.cdi || !rend.cdi.ultimo) return null;
+  const hj = hoje(); let bruto = 0, liq = 0, ir = 0, iof = 0;
+  for (const a of simulaCx(dono, nome, lista, rend.cdi).ap) {
     if (a.bruto <= 0.004) continue;
-    const n = Math.max(0, diasEntre(a.d, hj)), ganho = Math.max(0, a.bruto - a.prin);
-    const vIof = n < 30 ? Math.floor(ganho * IOF_TAB[n]) / 100 : 0;
-    bruto += a.bruto; iof += vIof; ir += Math.floor((ganho - vIof) * taxaIR(n) * 100) / 100;
+    const n = Math.max(0, diasEntre(a.d, hj)), g = round2(a.bruto), y = Math.max(0, round2(g - round2(a.prin)));
+    const vIof = n < 30 ? tr2(y * IOF_TAB[n] / 100) : 0, vIr = tr2((y - vIof) * taxaIR(n));
+    bruto += tr2(a.bruto); liq += g - vIof - vIr; ir += vIr; iof += vIof;
   }
-  return { bruto, ir, iof, liq: bruto - ir - iof };
-}
-function impostoCx(V, nome) {   // IR + IOF que o banco desconta se resgatar hoje (só nas caixinhas que rendem)
-  if (!listaRend(V + '|' + nome).some(e => e.pct > 0)) return 0;
-  const l = liquidoCx(V, nome); return l ? l.ir + l.iof : 0;
+  return { bruto: round2(bruto), liq: round2(liq), ir: round2(ir), iof: round2(iof) };
 }
 function linhaRend(V, nome) {
   const lista = listaRend(V + '|' + nome), d0 = hoje(), p = taxaEm(lista, d0), prox = lista.find(e => e.de > d0);
