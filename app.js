@@ -251,19 +251,26 @@ function renderLista() {
   let list = buscando && state.bescopo === 'tudo' ? [...rows.values()] : doMes();
   if (state.filtro !== 'Todos') list = list.filter(r => r.aba === state.filtro);
   if (buscando) list = list.filter(r => { const t = textoBusca(r); return termos.every(x => t.includes(x)); });
-  list.sort((a, b) => cmp(b.data, a.data) || (b.criado || 0) - (a.criado || 0));
+  const o = state.ordem || { c: 'data', d: -1 };
+  const CHAVE = { categoria: r => r.categoria || r.pagamento, nota: r => r.nota || '', aba: r => r.aba || '', quem: r => r.quem || '', pagamento: r => r.pagamento || '' }[o.c];
+  list.sort(o.c === 'valor' ? (a, b) => o.d * ((Number(a.valor) || 0) - (Number(b.valor) || 0)) || cmp(b.data, a.data)
+    : CHAVE ? (a, b) => o.d * COL.compare(CHAVE(a), CHAVE(b)) || cmp(b.data, a.data)
+    : (a, b) => o.d * (cmp(a.data, b.data) || (a.criado || 0) - (b.criado || 0)));
+  const gastosTela = list.filter(ehGasto).reduce((s, r) => s + (Number(r.valor) || 0), 0);
   if (buscando) {
     const gastos = list.filter(ehGasto).reduce((s, r) => s + (Number(r.valor) || 0), 0);
     $('cnt').textContent = list.length ? list.length + (list.length === 1 ? ' resultado' : ' resultados') + (gastos ? ' · ' + brl.format(gastos) + ' em gastos' : '') : '';
     $('vazio').textContent = state.bescopo === 'tudo' ? 'Nada encontrado.' : 'Nada encontrado neste mês. Tente em "Todos os meses".';
   } else {
-    $('cnt').textContent = list.length ? list.length + (list.length === 1 ? ' lançamento' : ' lançamentos') : '';
+    $('cnt').innerHTML = list.length ? esc(list.length + (list.length === 1 ? ' lançamento' : ' lançamentos')) + (gastosTela ? `<span class="dk"> · ${esc(brl.format(gastosTela))} em gastos</span>` : '') : '';
     $('vazio').textContent = 'Nenhum lançamento neste mês.';
   }
   $('vazio').hidden = !(loaded && list.length === 0);
   const LIM = 200, total = list.length;
   if (total > LIM) list = list.slice(0, LIM);
-  $('lista').innerHTML = list.map(r => {
+  const COLS = [['data', 'Data'], ['categoria', 'Categoria'], ['nota', 'Anotação'], ['aba', 'Lista'], ['quem', 'Quem'], ['pagamento', 'Pagamento'], ['valor', 'Valor']];
+  const cab = list.length ? `<li class="lhead">${COLS.map(([c, t]) => `<button type="button" data-ord="${c}" class="${o.c === c ? 'on' : ''}">${t}${o.c === c ? (o.d < 0 ? ' ↓' : ' ↑') : ''}</button>`).join('')}</li>` : '';
+  $('lista').innerHTML = cab + list.map(r => {
     const d = new Date(Number(r.data.slice(0, 4)), Number(r.data.slice(5, 7)) - 1, Number(r.data.slice(8, 10)));
     const outroMes = r.mes !== state.mes, embaixo = outroMes ? MESES[d.getMonth()].slice(0, 3) + '/' + String(d.getFullYear()).slice(2) : SEM[d.getDay()];
     const tit = r.categoria || r.pagamento;
@@ -272,6 +279,8 @@ function renderLista() {
     const aberto = state.sel === r.id;
     return `<li class="${aberto ? 'sel' : ''}"><button type="button" class="lrow" data-id="${esc(r.id)}" aria-expanded="${aberto}"><span class="dia"><b>${esc(r.data.slice(8))}</b><span>${esc(embaixo)}</span></span>` +
       `<span class="mid"><b>${esc(tit)}</b><span>${esc(sub)}</span></span>` +
+      `<span class="dk c-cat">${esc(tit)}</span><span class="dk c-nota">${esc([r.nota, r.parcelas > 1 ? 'parcela ' + r.parcela + '/' + r.parcelas : ''].filter(Boolean).join(' · '))}</span>` +
+      `<span class="dk c-aba">${esc(r.aba || '')}</span><span class="dk c-quem">${esc(r.quem || '')}</span>` +
       `<span class="val"><b class="${mais ? 'mais' : ''}">${mais ? '+ ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b>` +
       `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span></button>` +
       (aberto ? acoesLanc(r) : '') + `</li>`;
@@ -832,6 +841,12 @@ function salvar() {
 
 /* ---------- list / month ---------- */
 $('lista').addEventListener('click', e => {
+  const h = e.target.closest('[data-ord]');
+  if (h) {
+    const o = state.ordem || { c: 'data', d: -1 }, c = h.dataset.ord;
+    state.ordem = o.c === c ? { c, d: -o.d } : { c, d: c === 'data' || c === 'valor' ? -1 : 1 };
+    renderLista(); return;
+  }
   const b = e.target.closest('button'); if (!b) return;
   const r = rows.get(b.dataset.id); if (!r) return;
   if (!b.dataset.acao) {
@@ -1007,14 +1022,14 @@ function detalheCx(nome, itens, V) {
     (it.manual ? `<button type="button" class="cxdel${cx.del === it.id ? ' conf' : ''}" data-del="${esc(it.id)}" aria-label="${cx.del === it.id ? 'Confirmar: apagar movimento' : 'Apagar movimento'}">${cx.del === it.id ? 'Apagar' : '×'}</button>` : '<span></span>') + `</li>`).join('');
   const movsTxt = lista ? `<p class="lbl">Movimentos</p><ul class="cxmov">${lista}</ul>` : '<p class="nota">Nenhum movimento ainda.</p>';
   const rendTxt = blocoRendimentos(V, nome, itens);
-  if (ed) return `<div class="cxdet">${editorRend()}${movsTxt}${rendTxt}</div>`;
-  return `<div class="cxdet">${linhaRend(V, nome)}` +
+  if (ed) return `<div class="cxdet"><div class="cxform">${editorRend()}</div><div class="cxlistas">${movsTxt}${rendTxt}</div></div>`;
+  return `<div class="cxdet"><div class="cxform">${linhaRend(V, nome)}` +
     `<div class="chips cxtipos" role="group" aria-label="Movimento">${TIPOS_CX.map(t => `<button type="button" data-tipo="${t}" aria-pressed="${f.tipo === t}">${t}</button>`).join('')}</div>` +
     `<label class="money"><span>R$</span><button type="button" class="vin" id="cxvalor" value="${esc(f.valor)}" data-ph="0,00" data-ok="Salvar" aria-label="Valor"></button></label>` +
     `<div class="two"><label>Data<input type="date" id="cxdata" value="${esc(f.data)}"></label><label>Anotação<input id="cxnota" autocomplete="off" autocapitalize="sentences" autocorrect="on" enterkeyhint="done" placeholder="Opcional" value="${esc(f.nota)}"></label></div>` +
     `<p class="aviso" id="cxaviso" hidden></p>` +
-    `<div class="actions"><button class="primary" type="button" id="cxsalvarbtn" data-acao="cxsalvar">Salvar movimento</button></div>` +
-    movsTxt + rendTxt + `</div>`;
+    `<div class="actions"><button class="primary" type="button" id="cxsalvarbtn" data-acao="cxsalvar">Salvar movimento</button></div></div>` +
+    `<div class="cxlistas">${movsTxt}${rendTxt}</div></div>`;
 }
 function corpoEdicaoCx(dono) {
   const e = cx.edit, g = gruposCats();
