@@ -624,14 +624,16 @@ const LAPIS = '<svg class="lapis" viewBox="0 0 24 24" aria-hidden="true"><path d
 const ehBalde = cat => cat === 'Outros Casal' || cat === 'Outros Individual';
 let orcSel = null, orcSelDel = false;
 function linhaOrc(g, cat, o, gasto) {
-  const passou = gasto > o.v + 0.004, pct = o.v > 0 ? Math.min(100, gasto / o.v * 100) : (gasto > 0 ? 100 : 0);
-  const cls = passou ? 'passou' : pct >= 85 ? 'alto' : '';
-  const aberto = orcSel === g + '|' + cat, vazio = o.v < 0.005 && gasto < 0.005, mudou = orcFlash === g + '|' + cat;
-  return `<li class="${aberto ? 'sel' : ''}${vazio ? ' vz' : ''}${mudou ? ' mudou' : ''}"><button type="button" class="orow" data-g="${esc(g)}" data-cat="${esc(cat)}" aria-expanded="${aberto}">` +
+  // todas as linhas no mesmo formato (com ou sem gasto); amarelo só perto do limite, não quando bateu exatamente o orçado
+  const passou = gasto > o.v + 0.004, cheio = o.v > 0 && Math.abs(gasto - o.v) < 0.005;
+  const pct = o.v > 0 ? Math.min(100, gasto / o.v * 100) : (gasto > 0 ? 100 : 0);
+  const cls = passou ? 'passou' : pct >= 85 && !cheio ? 'alto' : '';
+  const aberto = orcSel === g + '|' + cat, mudou = orcFlash === g + '|' + cat;
+  return `<li class="${aberto ? 'sel' : ''}${mudou ? ' mudou' : ''}"><button type="button" class="orow" data-g="${esc(g)}" data-cat="${esc(cat)}" aria-expanded="${aberto}">` +
     `<span class="o1"><b>${esc(cat)}</b>` +
-    `<span class="ov"><span>${vazio ? 'sem orçamento' : `<span class="${passou ? 'neg' : ''}">${esc(brl.format(zero(gasto)))}</span> de <b>${esc(brl.format(o.v))}</b>`}</span>` +
+    `<span class="ov"><span><span class="${passou ? 'neg' : ''}">${esc(brl.format(zero(gasto)))}</span> de <b>${esc(brl.format(o.v))}</b></span>` +
     `${o.mes ? '<span class="mes">valor só deste mês</span>' : ''}</span></span>` +
-    (vazio ? '' : `<span class="barra fina"><i class="${cls}" style="width:${pct.toFixed(1)}%"></i></span>`) + `</button>` +
+    `<span class="barra fina"><i class="${cls}" style="width:${pct.toFixed(1)}%"></i></span></button>` +
     (aberto ? `<div class="lacoes"><button type="button" class="led" data-lin="editar" data-g="${esc(g)}" data-c="${esc(cat)}">Editar</button>` +
       (ehBalde(cat) ? '' : `<button type="button" class="lex${orcSelDel ? ' conf' : ''}" data-lin="excluir" data-g="${esc(g)}" data-c="${esc(cat)}">${orcSelDel ? 'Toque de novo para excluir' : 'Excluir'}</button>`) + `</div>` : '') + `</li>`;
 }
