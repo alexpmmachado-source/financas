@@ -371,84 +371,6 @@ document.addEventListener('click', e => {   // o caminho do clique é guardado n
 });
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.fAberto) fechaFiltro(); });
 
-/* ---------- contas fixas do mês ainda não lançadas ----------
-   Categorias fixas com orçamento no mês e nada gasto ainda (do casal + as suas). Com um toque lança igual ao último
-   lançamento daquela categoria (mesma lista, pagamento e quem), com o valor do orçamento do mês. Sem lançamento
-   anterior para copiar, abre o Lançar já com categoria e valor, para escolher o pagamento. */
-function modeloFixo(g, cat) {
-  const O = g === 'Alex' ? 'Mari' : 'Alex', q = r => r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
-  const dele = r => g === 'casal' || (r.aba === g && q(r) !== O) || (r.aba === O && q(r) === g);
-  let m = null;
-  for (const r of rows.values()) {
-    if (r.categoria !== cat || !(r.mes < state.mes) || String(r.pagamento || '').startsWith('Pagar') || !r.pagamento || !dele(r)) continue;
-    if (!m || cmp(r.data, m.data) > 0 || (r.data === m.data && (r.criado || 0) > (m.criado || 0))) m = r;
-  }
-  return m;
-}
-function fixosPendentes() {
-  const P = me === 'Alex' || me === 'Mari' ? me : null, G = calcGastos(state.mes), itens = [];
-  let algum = false;
-  const ver = (g, cat) => {
-    if (ehBalde(cat) || !fixoDe(g, cat)) return;
-    const v = orcEf(g, cat).v; if (!(v > 0.004)) return;
-    algum = true;
-    if (((g === 'casal' ? G.casal[cat] : G[g][cat]) || 0) > 0.004) return;
-    itens.push({ g, cat, v, mod: modeloFixo(g, cat) });
-  };
-  for (const c of ordem('casal')) ver('casal', c);
-  if (P) for (const c of ordem(P)) ver(P, c);
-  return { itens, algum };
-}
-function dataFixo(mod) {
-  const h = hoje();
-  if (state.mes === h.slice(0, 7)) return h;
-  if (!mod) return dataPadraoMes(state.mes);
-  const [y, m] = state.mes.split('-').map(Number), ult = new Date(y, m, 0).getDate();
-  return state.mes + '-' + String(Math.min(ult, Number(String(mod.data).slice(8)) || 1)).padStart(2, '0');
-}
-function renderFixos() {
-  const el = $('fixcard'); if (!el) return;
-  if (!loaded || !orcLoaded) { el.hidden = true; return; }
-  const { itens, algum } = fixosPendentes(), mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
-  if (!algum) { el.hidden = true; return; }
-  el.hidden = false;
-  if (!itens.length) { el.innerHTML = `<p class="fxok"><b>✓</b> Todas as contas fixas de ${esc(mesNome)} já foram lançadas.</p>`; return; }
-  const tot = itens.reduce((t, x) => t + x.v, 0), comModelo = itens.filter(x => x.mod).length;
-  el.innerHTML = `<div class="fxhead"><div><h2 id="fixt">Contas fixas de ${esc(mesNome)}</h2><p>${itens.length === 1 ? '1 ainda não lançada' : itens.length + ' ainda não lançadas'} · ${esc(brl.format(tot))}</p></div></div>` +
-    `<ul class="fxl">${itens.map(x => {
-      const de = x.g === 'casal' ? 'Do casal' : 'Sua';
-      const det = x.mod ? de + ' · ' + x.mod.pagamento + ' · ' + (x.mod.quem || QUEM_PADRAO[x.mod.aba] || 'Os dois') : de + ' · escolher pagamento';
-      return `<li><div><b>${esc(x.cat)}</b><small>${esc(det)}</small></div><span class="fxv">${esc(brl.format(x.v))}</span>` +
-        `<button type="button" class="fxb${x.mod ? '' : ' abrir'}" data-fx="${esc(x.g + '|' + x.cat)}">${x.mod ? 'Lançar' : 'Abrir'}</button></li>`;
-    }).join('')}</ul>` +
-    (comModelo > 1 ? `<button type="button" class="fxtodas" data-fxtodas="1">${comModelo === itens.length ? 'Lançar todas (' + comModelo + ')' : 'Lançar as ' + comModelo + ' que já têm pagamento'}</button>` : '');
-}
-function lancaFixos(lista) {
-  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
-  if (!lista.length) return;
-  const b = writeBatch(fs), ids = [], agora = Date.now();
-  lista.forEach((x, i) => {
-    const m = x.mod, data = dataFixo(m), ref = doc(collection(fs, 'lancamentos')); ids.push(ref.id);
-    b.set(ref, { aba: m.aba, data, mes: data.slice(0, 7), pagamento: m.pagamento, categoria: x.cat, valor: Math.round(x.v * 100) / 100,
-      quem: m.quem || QUEM_PADRAO[m.aba] || 'Os dois', nota: '', pessoa: me || '', atualizado: agora, criado: agora + i });
-  });
-  grava(b.commit());
-  const txt = lista.length === 1 ? lista[0].cat + ' lançado: ' + brl.format(lista[0].v) : lista.length + ' contas fixas lançadas: ' + brl.format(lista.reduce((t, x) => t + x.v, 0));
-  ofereceDesfazer(txt, () => { const bd = writeBatch(fs); for (const id of ids) bd.delete(doc(fs, 'lancamentos', id)); grava(bd.commit()); });
-}
-$('fixcard').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const { itens } = fixosPendentes();
-  if (b.dataset.fxtodas) { lancaFixos(itens.filter(x => x.mod)); return; }
-  const x = itens.find(i => i.g + '|' + i.cat === b.dataset.fx); if (!x) return;
-  if (x.mod) { lancaFixos([x]); return; }
-  // sem lançamento anterior: abre o Lançar com categoria e valor, para escolher pagamento e quem
-  if (state.edit) { toast('Termine ou cancele a edição antes.'); return; }
-  const f = novoForm(x.g === 'casal' ? 'Casal' : x.g);
-  f.valor = valTxt(x.v); f.ok.valor = true; f.cat = x.cat; f.ok.cat = true; f.data = dataFixo(null); f.passo = proxPasso(f);
-  state.form = f; renderForm(); mostraPasso();
-  $('formcard').scrollIntoView({ block: 'start', behavior: 'smooth' });
-});
 function renderLista() {
   $('filtro').innerHTML = segHTML(['Todos', ...ABAS], state.filtro);
   const termos = semAcento(state.busca).replace(/r\$/g, ' ').split(/\s+/).filter(Boolean), buscando = termos.length > 0, amplo = buscando || filtrosAtivos();
@@ -495,7 +417,6 @@ function renderLista() {
       (aberto ? acoesLanc(r) : '') + `</li>`;
   }).join('') + (total > LIM ? `<li class="lmais">Mostrando ${LIM} de ${total}. Use a busca ou os filtros para ver menos.</li>` : '');
   renderFiltros();   // por último: o painel aberto se posiciona com a tela já montada
-  renderFixos();
 }
 function acoesLanc(r) {
   const irmas = r.grupo ? [...rows.values()].filter(x => x.grupo === r.grupo).length : 0, id = esc(r.id);
@@ -1813,8 +1734,8 @@ function conectar() {
   }, erroDados));
   unsubs.push(onSnapshot(collection(fs, 'orcamentos'), snap => {
     for (const ch of snap.docChanges()) { if (ch.type === 'removed') orcDocs.delete(ch.doc.id); else orcDocs.set(ch.doc.id, ch.doc.data()); }
-    rebuildOrc(); orcLoaded = true; agenda('orcamento', 'lista'); talvezCopia();
-  }, e => { orcLoaded = true; agenda('orcamento', 'lista'); erroDados(e); }));
+    rebuildOrc(); orcLoaded = true; agenda('orcamento'); talvezCopia();
+  }, e => { orcLoaded = true; agenda('orcamento'); erroDados(e); }));
   defineMe();
   atualizaStatus();
 }
