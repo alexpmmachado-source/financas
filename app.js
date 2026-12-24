@@ -620,8 +620,9 @@ function linhaOrc(g, cat, o, gasto) {
   const cls = passou ? 'passou' : pct >= 85 ? 'alto' : '';
   const aberto = orcSel === g + '|' + cat, vazio = o.v < 0.005 && gasto < 0.005, mudou = orcFlash === g + '|' + cat;
   return `<li class="${aberto ? 'sel' : ''}${vazio ? ' vz' : ''}${mudou ? ' mudou' : ''}"><button type="button" class="orow" data-g="${esc(g)}" data-cat="${esc(cat)}" aria-expanded="${aberto}">` +
-    `<span class="o1"><b>${esc(cat)}${o.mes ? '<span class="mes">só este mês</span>' : ''}</b>` +
-    `<span class="ov">${vazio ? 'sem orçamento' : `<b class="${passou ? 'neg' : ''}">${esc(brl.format(zero(gasto)))}</b> de ${esc(brl.format(o.v))}`}</span></span>` +
+    `<span class="o1"><b>${esc(cat)}</b>` +
+    `<span class="ov"><span>${vazio ? 'sem orçamento' : `<b class="${passou ? 'neg' : ''}">${esc(brl.format(zero(gasto)))}</b> de ${esc(brl.format(o.v))}`}</span>` +
+    `${o.mes ? '<span class="mes">valor só deste mês</span>' : ''}</span></span>` +
     (vazio ? '' : `<span class="barra fina"><i class="${cls}" style="width:${pct.toFixed(1)}%"></i></span>`) + `</button>` +
     (aberto ? `<div class="lacoes"><button type="button" class="led" data-lin="editar" data-g="${esc(g)}" data-c="${esc(cat)}">Editar</button>` +
       (ehBalde(cat) ? '' : `<button type="button" class="lex${orcSelDel ? ' conf' : ''}" data-lin="excluir" data-g="${esc(g)}" data-c="${esc(cat)}">${orcSelDel ? 'Toque de novo para excluir' : 'Excluir'}</button>`) + `</div>` : '') + `</li>`;

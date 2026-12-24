@@ -687,7 +687,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=54"></script>
+<script type="module" src="./app.js?v=55"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -803,7 +803,8 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .orc .orow{position:relative;overflow:hidden;padding:11px 2px;gap:7px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 .o1{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:10px}
 .o1>b{font-size:15.5px;font-weight:700;line-height:1.25}
-.ov{font-size:13px;color:var(--mut);white-space:nowrap}
+.ov{display:grid;justify-items:end;gap:3px;font-size:13px;color:var(--mut);white-space:nowrap}
+.ov .mes{margin:0;font-size:11.5px;font-style:normal;padding:1px 8px}
 .ov b{color:var(--ink);font-weight:700}
 .ov b.neg{color:light-dark(#c62828,#ff7b7b)}
 .barra.fina{height:5px;margin:0}
