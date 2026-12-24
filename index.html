@@ -56,10 +56,10 @@ h1,h2{margin:0;line-height:1.1}
   <div class="in">
     <div class="bar"><span class="brand">Finanças do casal</span><span class="tools"><button class="me" id="me" type="button">Conta</button></span></div>
     <div class="month"><button id="prev" type="button" aria-label="Mês anterior">‹</button><h1 id="mes">&nbsp;</h1><button id="next" type="button" aria-label="Próximo mês">›</button></div>
-    <p class="total">Gastos no mês: <b id="tot">R$ 0,00</b></p>
-    <div class="sum" id="sum"><div><span>Alex</span><b>0,00</b></div><div><span>Mari</span><b>0,00</b></div><div><span>Os dois</span><b>0,00</b></div></div>
+    <p class="total"><span class="slbl">Saldo livre</span><span class="stog" id="stog" role="group" aria-label="Saldo de quem"></span><b id="tot">R$ 0,00</b></p>
+    <div class="sum" id="sum"><div><span>Em conta</span><b>0,00</b></div><div><span>Faturas</span><b>0,00</b></div><div><span>Nas caixinhas</span><b>0,00</b></div></div>
     <p class="status" id="status">Carregando lançamentos…</p>
-    <nav class="tabs" aria-label="Seções"><a href="#lancar" id="t-lancar" aria-current="page">Lançar</a><a href="#faturas" id="t-faturas">Saldo</a><a href="#cartoes" id="t-cartoes">Cartões</a><a href="#orcamento" id="t-orcamento">Orçamento</a><a href="#caixinhas" id="t-caixinhas">Caixinhas</a></nav>
+    <nav class="tabs" aria-label="Seções"><a href="#lancar" id="t-lancar" aria-current="page">Lançar</a><a href="#cartoes" id="t-cartoes">Cartões</a><a href="#orcamento" id="t-orcamento">Orçamento</a><a href="#caixinhas" id="t-caixinhas">Caixinhas</a></nav>
   </div>
 </header>
 
@@ -346,15 +346,6 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .pfdata input{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;padding:0 12px;font-size:16px;font-weight:400;color:var(--ink);width:100%}
 .cc .fvazio{margin:0;padding:10px 12px;background:rgba(0,0,0,.2);border-radius:12px;font-size:14px}
 </style>
-<main class="wrap" id="v-faturas" hidden>
-  <section class="card" aria-labelledby="stit">
-    <h2 id="stit">Meu saldo</h2>
-    <div class="seg" id="svisao" role="group" aria-label="De quem"></div>
-    <p class="osub" id="ssub"></p>
-    <dl class="saldo" id="saldo"></dl>
-    <p class="nota">Em conta soma suas Entradas e desconta Débito, pagamentos de fatura (Pagar) e o que foi para as caixinhas, até o fim do mês escolhido.</p>
-  </section>
-</main>
 <main class="wrap" id="v-cartoes" hidden>
   <section class="card" aria-labelledby="ftot">
     <h2 id="ftot">Faturas do mês</h2>
@@ -724,7 +715,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=75"></script>
+<script type="module" src="./app.js?v=76"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -781,7 +772,6 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
   #v-lancar>#formcard{grid-column:1;grid-row:1}
   #v-lancar>section:nth-of-type(2){grid-column:2;grid-row:1/span 4}
   #v-lancar>.exp{grid-column:1}
-  #v-faturas>section{grid-column:1}
   #v-cartoes>section{grid-column:1;grid-row:1}
   #v-cartoes>#fcards{grid-column:2;grid-row:1/span 4}
   #v-orcamento>section{grid-column:1;grid-row:1}
@@ -919,6 +909,15 @@ body.arrastando{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .osh.ofx>b,.tpill.ofx{background:light-dark(#e3eafc,rgba(10,132,255,.2));color:light-dark(#1d3f9e,#6cb4ff)}
 .osh.ovr>b,.tpill.ovr{background:light-dark(#dcf3ee,rgba(48,209,160,.16));color:light-dark(#0b6b5e,#5fe0c4)}
 .pp div.eu{outline-color:var(--navy)}
+</style>
+<style>
+/* Saldo no topo (v76): no lugar dos gastos do mês; Alex | Mari troca de quem é */
+.stog{display:inline-flex;gap:2px;margin:0 8px;padding:2px;border-radius:999px;background:rgba(255,255,255,.14);vertical-align:1px}
+.stog button{border:0;background:none;color:#fff;font-size:12.5px;font-weight:700;border-radius:999px;padding:3px 10px;opacity:.85;min-height:0}
+.stog button[aria-pressed=true]{background:light-dark(#fff,#0a84ff);color:light-dark(#002060,#fff);opacity:1}
+.total .neg,.sum b.neg{color:#ff9a92}
+.sum span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (min-width:960px){.total .slbl{vertical-align:middle}.stog{margin:0 0 0 8px}}
 </style>
 </body>
 </html>

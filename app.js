@@ -256,14 +256,15 @@ function cancelarLanc() {
 function doMes() { return [...rows.values()].filter(r => r.mes === state.mes); }
 function renderTopo() {
   $('mes').textContent = nomeMes(state.mes);
-  const gastos = doMes().filter(ehGasto);
-  const por = { Alex: 0, Mari: 0, 'Os dois': 0 };
-  let t = 0;
-  for (const r of gastos) { const v = Number(r.valor) || 0; t += v; if (r.quem in por) por[r.quem] += v; }
-  $('tot').textContent = brl.format(t);
-  $('sum').innerHTML = QUEM.map(q => `<div><span>${esc(q)}</span><b>${esc(num2.format(por[q]))}</b></div>`).join('');
+  // saldo de quem está selecionado (antes ficava na aba Saldo): em conta, faturas a pagar, saldo livre e caixinhas
+  const P = saldoVisao || (me === 'Mari' ? 'Mari' : 'Alex'), sd = calcSaldo(P, state.mes);
+  $('stog').innerHTML = segHTML(['Alex', 'Mari'], P);
+  $('tot').textContent = brl.format(sd.livre); $('tot').className = sd.livre < -0.004 ? 'neg' : '';
+  const box = (rot, v, neg) => `<div><span>${rot}</span><b class="${neg && v < -0.004 ? 'neg' : ''}">${esc(num2.format(v))}</b></div>`;
+  $('sum').innerHTML = box('Em conta', sd.conta, true) + box('Faturas', sd.faturas) + box('Nas caixinhas', sd.caixinhas);
   $('me').textContent = me ? 'Você: ' + me : 'Conta';
 }
+$('stog').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; saldoVisao = b.dataset.v; renderTopo(); });
 /* Busca: sem diferença de maiúsculas e acentos; cada palavra precisa aparecer em algum lugar do lançamento
    (categoria, anotação, pagamento, quem, lista, valor, data ou nome do mês). */
 const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -498,21 +499,7 @@ function calcSaldo(P, mes) {
   for (const n of CAIXINHAS.Casal || []) caixinhas += share(P, n, mes) * saldoCx('Casal', n).saldo;
   return { conta: zero(conta), faturas: zero(faturas), livre: zero(conta - faturas), caixinhas: zero(caixinhas) };
 }
-function renderSaldo() {
-  const P = saldoVisao || (me === 'Mari' ? 'Mari' : 'Alex');
-  $('svisao').innerHTML = segHTML(['Alex', 'Mari'], P);
-  $('stit').textContent = P === me ? 'Meu saldo' : 'Saldo ' + (P === 'Alex' ? 'do Alex' : 'da Mari');
-  $('ssub').textContent = 'Até o fim de ' + nomeMes(state.mes).split(' ')[0].toLowerCase();
-  const s = calcSaldo(P, state.mes), neg = v => v < 0 ? ' class="neg"' : '';
-  $('saldo').innerHTML =
-    `<dt>Em conta</dt><dd${neg(s.conta)}>${esc(brl.format(s.conta))}</dd>` +
-    `<dt>Faturas a pagar</dt><dd>${esc(brl.format(s.faturas))}</dd>` +
-    `<dt class="forte">Saldo livre</dt><dd class="forte${s.livre < 0 ? ' neg' : ''}">${esc(brl.format(s.livre))}</dd>` +
-    `<dt class="cx">Nas caixinhas</dt><dd class="cx">${esc(brl.format(s.caixinhas))}</dd>`;
-}
-$('svisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; saldoVisao = b.dataset.v; renderSaldo(); });
 function renderFaturas() {
-  renderSaldo();
   const f = calcFaturas(state.mes), mesNome = nomeMes(state.mes);
   $('ftot').textContent = 'Faturas de ' + mesNome.split(' ')[0].toLowerCase();
   const tot = { Alex: 0, Mari: 0 };
@@ -1099,12 +1086,12 @@ function salvarOrc() {
 }
 
 /* ---------- views ---------- */
-const abaAtual = () => ({ '#faturas': 'faturas', '#cartoes': 'cartoes', '#orcamento': 'orcamento', '#caixinhas': 'caixinhas' })[location.hash] || 'lancar';
+const abaAtual = () => ({ '#faturas': 'cartoes', '#cartoes': 'cartoes', '#orcamento': 'orcamento', '#caixinhas': 'caixinhas' })[location.hash] || 'lancar';
 function renderView() {
   const v = abaAtual();
-  for (const k of ['lancar', 'faturas', 'cartoes', 'orcamento', 'caixinhas']) { $('v-' + k).hidden = v !== k; $('t-' + k).setAttribute('aria-current', v === k ? 'page' : 'false'); }
+  for (const k of ['lancar', 'cartoes', 'orcamento', 'caixinhas']) { $('v-' + k).hidden = v !== k; $('t-' + k).setAttribute('aria-current', v === k ? 'page' : 'false'); }
   if (v === 'lancar' && sujo.delete('lista')) renderLista();
-  if (v === 'faturas' || v === 'cartoes') { sujo.delete('faturas'); renderFaturas(); }   // Saldo e Cartões usam o mesmo cálculo
+  if (v === 'cartoes') { sujo.delete('faturas'); renderFaturas(); }
   if (v === 'orcamento') { sujo.delete('orcamento'); renderOrcamento(); }
   if (v === 'caixinhas') { sujo.delete('caixinhas'); renderCaixinhas(true); }
 }
@@ -1115,7 +1102,7 @@ const sujo = new Set(['lista', 'faturas', 'orcamento', 'caixinhas']);
 const ABA_DE = { lista: 'lancar', faturas: 'faturas', orcamento: 'orcamento', caixinhas: 'caixinhas' };
 const DESENHO = { lista: () => renderLista(), faturas: () => renderFaturas(), orcamento: () => renderOrcamento(), caixinhas: () => renderCaixinhas() };
 let quadro = 0;
-function agenda(...partes) { for (const p of partes) sujo.add(p); if (!quadro) quadro = requestAnimationFrame(desenha); }
+function agenda(...partes) { for (const p of partes) { sujo.add(p); if (p === 'faturas' || p === 'caixinhas') sujo.add('topo'); } if (!quadro) quadro = requestAnimationFrame(desenha); }
 function desenha() {
   if (quadro) { cancelAnimationFrame(quadro); quadro = 0; }
   if (!state.form) return;
