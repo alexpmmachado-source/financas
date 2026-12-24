@@ -4,7 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Finanças do casal</title>
-<meta name="theme-color" content="#002060">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#002060">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#0f1830">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -720,7 +721,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=71"></script>
+<script type="module" src="./app.js?v=72"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -884,6 +885,37 @@ body.arrastando{-webkit-user-select:none;user-select:none;cursor:grabbing}
 :root{--flash:light-dark(#dfe7fb,#24315a)}
 @keyframes mudou{0%,30%{background:var(--flash)}100%{background:transparent}}
 @media (prefers-reduced-motion:reduce){.orc .orow.segura::before{animation:none;transform:none}.orc li.mudou .orow{animation:none}}
+</style>
+<style>
+/* Modo escuro no jeito do iPhone (v72): fundo preto, cartões cinza-escuro como os do sistema e destaques
+   no azul do iOS. O modo claro continua igual. Tudo por light-dark(), então segue o modo do aparelho. */
+:root{
+  --bg:light-dark(#f3f5f9,#000);
+  --card:light-dark(#fff,#1c1c1e);
+  --soft:light-dark(#eef2fa,#2c2c2e);
+  --line:light-dark(#dde2ec,#38383a);
+  --ink:light-dark(#14161a,#f5f5f7);
+  --mut:light-dark(#5d6577,#a1a1a8);
+  --navy:light-dark(#002060,#0a84ff);
+  --topo:light-dark(#002060,#0f1830);
+  --halo:light-dark(rgba(20,26,40,.09),rgba(0,0,0,.5));
+  --flash:light-dark(#dfe7fb,#16345c);
+}
+.top,.login,.gtit{background:var(--topo)}
+.tabs a[aria-current=page]{background:light-dark(#fff,#0a84ff);color:light-dark(#002060,#fff)}
+.sum div{background:light-dark(rgba(255,255,255,.1),rgba(255,255,255,.08))}
+.toast,.desfaz{background:light-dark(#14161a,#3a3a3c)}
+.hudbox{background:light-dark(rgba(8,16,38,.9),rgba(44,44,46,.94))}
+.teclado{background:light-dark(#d3d8e2,#1c1c1e)}
+.tgrid button{background:light-dark(#fff,#4a4a4d)}
+.tgrid .tfn{background:light-dark(#b8c0cf,#2c2c2e)}
+.tgrid .tok{background:var(--navy)}
+.passo.ativo .pno,.passo.ok .pno{background:var(--navy);border-color:var(--navy)}
+.mais{background:var(--navy);box-shadow:0 2px 8px light-dark(rgba(0,32,96,.25),rgba(0,0,0,.5))}
+.barra.fina i{background:light-dark(#3b5bb5,#409cff)}
+.osh.ofx>b{background:light-dark(#e3eafc,rgba(10,132,255,.2));color:light-dark(#1d3f9e,#6cb4ff)}
+.osh.ovr>b{background:light-dark(#dcf3ee,rgba(48,209,160,.16));color:light-dark(#0b6b5e,#5fe0c4)}
+.pp div.eu{outline-color:var(--navy)}
 </style>
 </body>
 </html>
