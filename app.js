@@ -1443,15 +1443,54 @@ function detalheCx(nome, itens, V) {
 }
 function corpoEdicaoCx(dono) {
   const e = cx.edit, g = gruposCats();
+  const abas = `<div class="seg cxabas" role="group" aria-label="Editar caixinhas"><button type="button" data-cxaba="lista" aria-pressed="${e.aba !== 'nova'}">Minhas caixinhas</button><button type="button" data-cxaba="nova" aria-pressed="${e.aba === 'nova'}">+ Nova caixinha</button></div>`;
+  if (e.aba === 'nova') return `<div class="cedit">${abas}${formNovaCx(dono)}</div>`;
   const usadas = e.itens.filter(it => !it.del).map(it => it.nome);
   const livres = (dono === 'Casal' ? g.casal : g[dono]).filter(c => !usadas.includes(c));
   const linhas = e.itens.map((it, i) => it.del
     ? `<li class="edel"><s>${esc(it.nome)}</s><button type="button" data-acao="cxdesfazer" data-i="${i}">Desfazer</button></li>`
-    : `<li><span>${esc(it.nome)}${it.nova ? ' <i class="cxtag">nova</i>' : ''}</span><button type="button" data-acao="cxexcluir" data-i="${i}">Excluir</button></li>`).join('');
-  return `<div class="cedit">${linhas ? `<ul class="cedl">${linhas}</ul>` : '<p class="nota">Nenhuma caixinha ainda.</p>'}` +
-    `<div class="cxadd"><p class="lbl">Adicionar caixinha</p>${livres.length ? `<div class="chips">${livres.map(c => `<button type="button" data-add="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>` : '<p class="nota" style="margin:0">Todas as categorias já viraram caixinha.</p>'}</div>` +
-    `<p class="nota">Cada caixinha usa o nome de uma categoria ${donoNome(dono)}. Para criar uma com outro nome, crie antes a categoria no Orçamento. Excluir tira a caixinha da lista, mas os movimentos ficam guardados.</p>` +
+    : `<li><span>${esc(it.nome)}${it.nova ? ' <i class="cxtag">nova</i>' : ''}${(dono === 'Casal' ? g.casal : g[dono]).includes(it.nome) ? '' : ' <i class="cxtag">fora do orçamento</i>'}</span><button type="button" data-acao="cxexcluir" data-i="${i}">Excluir</button></li>`).join('');
+  return `<div class="cedit">${abas}${linhas ? `<ul class="cedl">${linhas}</ul>` : '<p class="nota">Nenhuma caixinha ainda.</p>'}` +
+    `<div class="cxadd"><p class="lbl">Transformar categoria em caixinha</p>${livres.length ? `<div class="chips">${livres.map(c => `<button type="button" data-add="${esc(c)}">+ ${esc(c)}</button>`).join('')}</div>` : '<p class="nota" style="margin:0">Todas as categorias já viraram caixinha.</p>'}</div>` +
+    `<p class="nota">Para uma caixinha com outro nome, use + Nova caixinha. Excluir tira a caixinha da lista, mas os movimentos ficam guardados.</p>` +
     `<div class="edbar"><button type="button" data-acao="cxcancelar">Cancelar</button><button type="button" class="primary" data-acao="cxsalvarlista">Salvar</button></div></div>`;
+}
+const keyDono = d => d === 'Casal' ? 'casal' : d;
+function novaCxVazia(dono) { const k = CLASSE[keyDono(dono)]; return { nome: '', orc: true, tipo: k && k.base === 'variavel' ? 'variavel' : 'fixo', erro: '' }; }
+function formNovaCx(dono) {
+  const n = cx.edit.nv || (cx.edit.nv = novaCxVazia(dono));
+  const sim = (v, rot, attr) => `<button type="button" ${attr}="${v}" aria-pressed="${String(attr === 'data-cxorc' ? n.orc === (v === '1') : n.tipo === v)}">${rot}</button>`;
+  return `<div class="cxnova">` +
+    `<label class="onome">Nome da caixinha<input id="cxnnome" maxlength="30" autocomplete="off" autocapitalize="sentences" autocorrect="off" spellcheck="false" enterkeyhint="done" placeholder="Ex.: Viagem de férias" value="${esc(n.nome)}"></label>` +
+    `<div class="tipol"><span>Entra no orçamento?</span><div class="seg" role="group" aria-label="Entra no orçamento">${sim('1', 'Sim', 'data-cxorc')}${sim('0', 'Não', 'data-cxorc')}</div></div>` +
+    (n.orc ? `<div class="tipol"><span>Tipo da categoria</span><div class="seg" role="group" aria-label="Fixa ou variável">${sim('fixo', 'Fixa', 'data-cxtipo')}${sim('variavel', 'Variável', 'data-cxtipo')}</div></div>` : '') +
+    `<p class="nota">${n.orc ? 'Vira também uma categoria ' + esc(donoNome(dono)) + ' no Orçamento, começando com R$ 0 (o valor você define lá). O que for guardado nela conta como gasto da categoria.'
+      : 'Fica só aqui nas Caixinhas: o que você guardar nela não entra no orçamento e ela não aparece como categoria no Lançar.'}</p>` +
+    (n.erro ? `<p class="err">${esc(n.erro)}</p>` : '') +
+    `<div class="edbar"><button type="button" data-cxaba="lista">Voltar</button><button type="button" class="primary" data-acao="cxcriar">Criar caixinha</button></div></div>`;
+}
+function criarCaixinha(dono) {
+  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+  const n = cx.edit.nv, nome = limpaNome(n.nome), key = keyDono(dono), cats = gruposCats()[key];
+  const erro = t => { n.erro = t; renderCaixinhas(true); };
+  if (!nome) return erro('Digite o nome da caixinha.');
+  const atuais = CAIXINHAS[dono] || [];
+  if (atuais.some(c => mesmoNome(c, nome)) || cx.edit.itens.some(it => mesmoNome(it.nome, nome))) return erro('Já existe uma caixinha com esse nome.');
+  if (cats.some(c => mesmoNome(c, nome))) return erro('Já existe a categoria ' + nome + ' no orçamento. Para usá-la, volte e toque nela em "Transformar categoria em caixinha".');
+  const antesCx = JSON.parse(JSON.stringify(CAIXINHAS)), antesL = listasDoc ? JSON.parse(JSON.stringify(listasDoc)) : null;
+  if (n.orc) {
+    const nomes = [...cats, nome], e2 = checarNomes(key, nomes); if (e2) return erro(e2);
+    aplicarCategorias(key, nomes, new Map(), { cat: nome, fixo: n.tipo === 'fixo' });
+  }
+  grava(setDoc(doc(fs, 'config', 'caixinhas'), { ...CAIXINHAS, [dono]: [...atuais, nome] }));
+  const noOrc = n.orc;
+  cx.edit.itens.push({ nome, del: false }); cx.edit.aba = 'lista'; cx.edit.nv = novaCxVazia(dono);
+  ofereceDesfazer('Caixinha ' + nome + ' criada' + (noOrc ? ' (e a categoria no orçamento)' : ''), () => {
+    grava(setDoc(doc(fs, 'config', 'caixinhas'), antesCx));
+    if (noOrc && antesL) grava(setDoc(doc(fs, 'config', 'listas'), antesL));
+    if (cx.edit) { cx.edit.itens = cx.edit.itens.filter(it => it.nome !== nome); renderCaixinhas(true); }
+  });
+  renderCaixinhas(true);
 }
 function renderCaixinhas(forcar) {
   const V = cx.visao || me || 'Casal';
@@ -1517,6 +1556,10 @@ $('cxgrupos').addEventListener('click', e => {
     ofereceDesfazer('Movimento apagado', () => { if (copia) restauraDocs('movimentos', [copia]); }); return;
   }
   if (b.dataset.add) { cx.edit.itens.push({ nome: b.dataset.add, del: false, nova: true }); renderCaixinhas(true); return; }
+  if (b.dataset.cxaba && cx.edit) { cx.edit.aba = b.dataset.cxaba; if (cx.edit.nv) cx.edit.nv.erro = ''; renderCaixinhas(true); if (cx.edit.aba === 'nova' && !TOQUE) { const i = $('cxnnome'); if (i) i.focus(); } return; }
+  if (b.dataset.cxorc && cx.edit && cx.edit.nv) { cx.edit.nv.orc = b.dataset.cxorc === '1'; renderCaixinhas(true); return; }
+  if (b.dataset.cxtipo && cx.edit && cx.edit.nv) { cx.edit.nv.tipo = b.dataset.cxtipo; renderCaixinhas(true); return; }
+  if (b.dataset.acao === 'cxcriar' && cx.edit) { criarCaixinha(cx.edit.dono); return; }
   if (b.dataset.rendp && rend.ed) { rend.ed.modo = b.dataset.rendp; renderCaixinhas(true); if (rend.ed.modo === 'outro') ativaValor($('rendpct')); return; }
   if (b.dataset.acao === 'rendmudar' && aberta) { abreEditorRend(V, aberta); return; }
   if (b.dataset.acao === 'rendtodos') { cx.rendTodos = !cx.rendTodos; renderCaixinhas(true); return; }
@@ -1526,7 +1569,7 @@ $('cxgrupos').addEventListener('click', e => {
   if (acao === 'cxsalvar' && aberta) salvarMov(V, aberta);
   else if (acao === 'cxeditar') {
     if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
-    cx.edit = { dono: V, itens: (CAIXINHAS[V] || []).map(n => ({ nome: n, del: false })) }; cx.aberta = null; renderCaixinhas(true);
+    cx.edit = { dono: V, aba: 'lista', nv: null, itens: (CAIXINHAS[V] || []).map(n => ({ nome: n, del: false })) }; cx.aberta = null; renderCaixinhas(true);
   }
   else if (acao === 'cxexcluir') { const it = cx.edit.itens[i]; if (it.nova) cx.edit.itens.splice(i, 1); else it.del = true; renderCaixinhas(true); }
   else if (acao === 'cxdesfazer') { cx.edit.itens[i].del = false; renderCaixinhas(true); }
@@ -1541,6 +1584,7 @@ $('cxgrupos').addEventListener('click', e => {
   }
 });
 $('cxgrupos').addEventListener('input', e => {
+  if (e.target.id === 'cxnnome' && cx.edit && cx.edit.nv) { cx.edit.nv.nome = e.target.value; return; }
   if (!cx.form) return;
   if (e.target.id === 'cxvalor') { cx.form.valor = e.target.value; atualizaAvisoCx(); }
   else if (e.target.id === 'cxdata') cx.form.data = e.target.value;
@@ -1549,6 +1593,7 @@ $('cxgrupos').addEventListener('input', e => {
   else if (e.target.id === 'renddata' && rend.ed) rend.ed.de = e.target.value;
 });
 $('cxgrupos').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'cxnnome' && cx.edit) { e.preventDefault(); criarCaixinha(cx.edit.dono); return; }
   if (e.key === 'Enter' && e.target.id === 'rendpct') { e.preventDefault(); salvaRend(); return; }
   if (e.key !== 'Enter' || !(e.target.id === 'cxvalor' || e.target.id === 'cxnota')) return;
   e.preventDefault();
