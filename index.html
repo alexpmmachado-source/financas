@@ -350,6 +350,10 @@ button.pbtn:disabled{cursor:default;opacity:1}
     <dl class="saldo" id="saldo"></dl>
     <p class="nota">Em conta soma suas Entradas e desconta Débito, pagamentos de fatura (Pagar) e o que foi para as caixinhas, até o fim do mês escolhido.</p>
   </section>
+  <section class="card" id="sresumo" aria-labelledby="srtit">
+    <h2 id="srtit">Orçamento do mês</h2>
+    <div id="oresumo"></div>
+  </section>
 </main>
 <main class="wrap" id="v-cartoes" hidden>
   <section class="card" aria-labelledby="ftot">
@@ -433,7 +437,6 @@ button.pbtn:disabled{cursor:default;opacity:1}
     <div class="ohero"><span id="olbl">Posso gastar</span><b id="otot">–</b></div>
     <div class="barra" aria-hidden="true"><i id="obar" style="width:0"></i></div>
     <p class="osub" id="osub"></p>
-    <div id="oresumo"></div>
   </section>
   <div id="ogrupos"></div>
   <p class="nota" id="onota">Toque numa categoria para editar ou excluir. Gasto = compras do mês na categoria + o que foi guardado na caixinha; o resgate só desconta o que foi guardado no mesmo mês.</p>
@@ -714,7 +717,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=66"></script>
+<script type="module" src="./app.js?v=67"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -771,7 +774,8 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
   #v-lancar>#formcard{grid-column:1;grid-row:1}
   #v-lancar>section:nth-of-type(2){grid-column:2;grid-row:1/span 4}
   #v-lancar>.exp{grid-column:1}
-  #v-faturas>section{grid-column:1}
+  #v-faturas>section{grid-column:1;grid-row:1}
+  #v-faturas>#sresumo{grid-column:2;grid-row:1}
   #v-cartoes>section{grid-column:1;grid-row:1}
   #v-cartoes>#fcards{grid-column:2;grid-row:1/span 4}
   #v-orcamento>section{grid-column:1;grid-row:1}
@@ -821,7 +825,6 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .pit small{display:block;margin-top:2px;font-size:13.5px;color:var(--mut)}
 .pit.neg .pt1 b{color:light-dark(#c62828,#ff7b7b)}
 .pit.ok .pt1 b{color:light-dark(#2e7d32,#7ed67f)}
-#oresumo .ogt{margin-top:18px}
 #oresumo .painel{margin-top:4px}
 #oresumo .pit:last-child{padding-bottom:0}
 .pit .neg{color:light-dark(#c62828,#ff7b7b)}
