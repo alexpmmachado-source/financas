@@ -1216,7 +1216,7 @@ function conectar() {
     if (muds.length || !antes) agenda('caixinhas', 'orcamento', 'faturas');
     talvezCopia(); atualizaRend();
   }, e => { cxLoaded = true; agenda('caixinhas'); erroDados(e); }));
-  unsubs.push(onSnapshot(doc(fs, 'config', 'rendimentos'), s => {
+  unsubs.push(onSnapshot(doc(fs, 'config', 'rendimentos'), { includeMetadataChanges: true }, s => {
     const d = s.exists() ? s.data() : null;
     RENDE = d && d.itens && typeof d.itens === 'object' ? d.itens : {};
     if (!s.metadata.fromCache) rend.servidor = true;
@@ -1247,7 +1247,7 @@ function conectar() {
     if (!s.metadata.fromCache || s.exists()) pessoasCarregadas = true;
     defineMe();
   }, erroDados));
-  unsubs.push(onSnapshot(doc(fs, 'config', 'backups'), s => {
+  unsubs.push(onSnapshot(doc(fs, 'config', 'backups'), { includeMetadataChanges: true }, s => {
     bk.indice = s.exists() ? s.data() : { lista: [] };
     if (!s.metadata.fromCache) bk.servidor = true;
     renderCopias(); talvezCopia();
