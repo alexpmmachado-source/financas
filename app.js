@@ -640,6 +640,7 @@ function linhaOrc(g, cat, o, gasto) {
 let gid = 0;
 const grupo = (titulo, corpo, orcado) => { const id = 'gt' + (++gid); return `<section class="card og" aria-labelledby="${id}"><h3 class="ogt" id="${id}"><span>${esc(titulo)}</span><span>${esc(brl.format(orcado))}</span></h3>${corpo}</section>`; };
 function renderOrcamento(forcar) {
+  if (arr) return;   // arrastando uma categoria: desenha de novo quando soltar
   const V = state.ovisao || me || 'Casal';
   $('otit').textContent = 'Orçamento de ' + nomeMes(state.mes).split(' ')[0].toLowerCase();
   $('ovisao').innerHTML = segHTML(ABAS, V);
@@ -652,7 +653,7 @@ function renderOrcamento(forcar) {
     const parte = fx => {
       const sub = its.filter(r => r.fixo === fx), t = sub.reduce((x, r) => x + r.o, 0), nome = fx ? 'fixa' : 'variável';
       return `<div class="osec"><div class="osh"><span><b>${fx ? 'Fixos' : 'Variáveis'}</b>${esc(brl.format(t))}</span></div>` +
-        (sub.length ? `<ul class="orc">${sub.map(r => r.html).join('')}</ul>` : `<p class="ovz">Nenhuma categoria ${nome}.</p>`) + `</div>`;
+        `<ul class="orc" data-fixo="${fx ? 1 : 0}">${sub.map(r => r.html).join('')}</ul>` + (sub.length ? '' : `<p class="ovz">Nenhuma categoria ${nome}.</p>`) + `</div>`;
     };
     return grupo(titulo, parte(true) + parte(false) +
       `<div class="edfoot"><button type="button" class="mais" data-nova="${esc(key)}" aria-label="Adicionar categoria ${esc(dosNome(key))}">+</button></div>`, its.reduce((x, r) => x + r.o, 0));
@@ -761,43 +762,91 @@ $('ogrupos').addEventListener('click', e => {
   orcSel = orcSel === id ? null : id; orcSelDel = false;
   renderOrcamento(true);
 });
-/* ---------- segurar a categoria: troca entre fixo e variável ---------- */
-let orcFlash = null, flashT = 0, lp = null;
+/* ---------- segurar e arrastar a categoria: muda a ordem e passa entre fixos e variáveis ---------- */
+let orcFlash = null, flashT = 0, lp = null, arr = null;
 function ajustaClasse(cl, g, cat, fixo, cats) {
   if (!cl[g]) cl[g] = { base: 'fixo', excecoes: cats.filter(c => c !== cat && !fixoDe(g, c)) };
   const k = cl[g], ex = (k.excecoes || []).filter(c => c !== cat);
   if ((k.base === 'fixo') !== fixo) ex.push(cat);
   k.excecoes = ex;
 }
-function alternaClasse(g, cat) {
-  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
-  if (!listasDoc) { toast('As categorias ainda estão carregando.'); return; }
-  const antes = JSON.parse(JSON.stringify(listasDoc)), novo = JSON.parse(JSON.stringify(listasDoc));
-  const cl = JSON.parse(JSON.stringify(CLASSE)), fixo = !fixoDe(g, cat);
-  ajustaClasse(cl, g, cat, fixo, [...new Set([...gruposCats()[g], ...ordem(g)])]);
-  novo.classe = cl;
-  orcSel = null; orcSelDel = false;
-  orcFlash = g + '|' + cat; clearTimeout(flashT); flashT = setTimeout(() => { orcFlash = null; }, 1500);
-  if (navigator.vibrate) navigator.vibrate(15);
-  grava(setDoc(doc(fs, 'config', 'listas'), novo));
-  ofereceDesfazer(cat + ' agora é ' + (fixo ? 'fixo' : 'variável'), () => grava(setDoc(doc(fs, 'config', 'listas'), antes)));
-}
-function lpFim() {
+function lpFim() {   // soltou ou mexeu antes de pegar: não é arrasto
   if (!lp) return;
   clearTimeout(lp.t); lp.b.classList.remove('segura');
   if (lp.feito) lp.ate = Date.now() + 600; else lp = null;
 }
+const ordemCard = card => { const c = [...card.querySelectorAll('ul.orc[data-fixo] > li > button.orow')].map(b => b.dataset.cat); return [...c.filter(x => !ehBalde(x)), ...c.filter(ehBalde)]; };
 $('ogrupos').addEventListener('pointerdown', e => {
-  const b = e.target.closest('button.orow'); if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  const b = e.target.closest('button.orow'); if (!b || arr || (e.pointerType === 'mouse' && e.button !== 0)) return;
   if (lp) { clearTimeout(lp.t); lp.b.classList.remove('segura'); }
-  const at = { b, x: e.clientX, y: e.clientY, feito: false, ate: Infinity };
-  at.t = setTimeout(() => { at.feito = true; b.classList.remove('segura'); alternaClasse(b.dataset.g, b.dataset.cat); }, 550);
+  const at = { b, x0: e.clientX, y0: e.clientY, y: e.clientY, feito: false, ate: Infinity };
+  at.t = setTimeout(() => { at.feito = true; b.classList.remove('segura'); pegaCategoria(b, at.y); }, 450);
   lp = at; b.classList.add('segura');
 });
-$('ogrupos').addEventListener('pointermove', e => { if (lp && !lp.feito && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) lpFim(); });
-for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('ogrupos').addEventListener(ev, lpFim);
+$('ogrupos').addEventListener('pointermove', e => {
+  if (!lp || lp.feito) return;
+  if (Math.hypot(e.clientX - lp.x0, e.clientY - lp.y0) > 10) lpFim(); else lp.y = e.clientY;
+});
+for (const ev of ['pointerup', 'pointercancel']) $('ogrupos').addEventListener(ev, () => { if (!arr) lpFim(); });
 addEventListener('scroll', () => { if (lp && !lp.feito) lpFim(); }, { passive: true, capture: true });
 $('ogrupos').addEventListener('contextmenu', e => { if (e.target.closest('button.orow')) e.preventDefault(); });
+document.addEventListener('touchmove', e => { if (arr) e.preventDefault(); }, { passive: false });   // arrastando: a tela não rola com o dedo
+function pegaCategoria(b, y) {
+  if (!canWrite || !listasDoc || !b.isConnected) { if (!canWrite) toast('Este e-mail não tem acesso para mudar.'); lp = null; return; }
+  const li = b.closest('li'), card = li.closest('.og'); if (!card) { lp = null; return; }
+  li.classList.remove('sel'); const ac = li.querySelector('.lacoes'); if (ac) ac.remove(); orcSel = null; orcSelDel = false;
+  const r = li.getBoundingClientRect(), ul = document.createElement('ul'), fant = li.cloneNode(true);
+  fant.className = ''; ul.className = 'orc fantul'; ul.append(fant);
+  Object.assign(ul.style, { left: (r.left - 8) + 'px', top: r.top + 'px', width: (r.width + 16) + 'px' });
+  document.body.append(ul);
+  li.classList.add('arrastando'); card.classList.add('arr'); document.body.classList.add('arrastando');
+  arr = { li, card, g: b.dataset.g, cat: b.dataset.cat, fant: ul, dy: y - r.top, y, fixo0: fixoDe(b.dataset.g, b.dataset.cat), dom0: ordemCard(card), raf: 0 };
+  if (navigator.vibrate) navigator.vibrate(15);
+  addEventListener('pointermove', arrMove); addEventListener('pointerup', arrFim); addEventListener('pointercancel', arrCancela);
+  posiciona(); arr.raf = requestAnimationFrame(arrRola);
+}
+function arrMove(e) { if (arr) { arr.y = e.clientY; posiciona(); } }
+function posiciona() {
+  const { li, card, y } = arr;
+  arr.fant.style.top = (y - arr.dy) + 'px';
+  const secs = [...card.querySelectorAll('.osec')];
+  let sec = secs[0];
+  for (const s of secs) if (y >= s.getBoundingClientRect().top) sec = s;
+  const ul = sec.querySelector('ul.orc');
+  const antes = [...ul.children].filter(x => x !== li).find(x => { const r = x.getBoundingClientRect(); return y < r.top + r.height / 2; }) || null;
+  if (li.parentNode !== ul || li.nextSibling !== antes) ul.insertBefore(li, antes);
+  for (const s of secs) { const vz = s.querySelector('.ovz'); if (vz) vz.hidden = !!s.querySelector('ul.orc > li'); s.classList.toggle('alvo', s === sec); }
+}
+function arrRola() {   // perto da borda da tela, rola sozinho
+  if (!arr) return;
+  const m = 80, y = arr.y, h = innerHeight;
+  const v = y < m ? -Math.ceil((m - y) / 6) : y > h - m ? Math.ceil((y - (h - m)) / 6) : 0;
+  if (v) { scrollBy(0, v); posiciona(); }
+  arr.raf = requestAnimationFrame(arrRola);
+}
+function limpaArr() {
+  cancelAnimationFrame(arr.raf); arr.fant.remove();
+  arr.li.classList.remove('arrastando'); arr.card.classList.remove('arr'); document.body.classList.remove('arrastando');
+  removeEventListener('pointermove', arrMove); removeEventListener('pointerup', arrFim); removeEventListener('pointercancel', arrCancela);
+  arr = null; if (lp) lp.ate = Date.now() + 600;
+}
+function arrCancela() { if (!arr) return; limpaArr(); renderOrcamento(true); }
+function arrFim() {
+  if (!arr) return;
+  const { li, card, g, cat, fixo0, dom0 } = arr;
+  const ul = li.closest('ul.orc'), fixo = !!ul && ul.dataset.fixo === '1', nova = ordemCard(card);
+  limpaArr();
+  const ordem0 = ordem(g), mesmas = nova.length === ordem0.length && ordem0.every(c => nova.includes(c));
+  const mudouClasse = fixo !== fixo0, mudouOrdem = nova.join('|') !== dom0.join('|');
+  if (!mesmas || !listasDoc || (!mudouClasse && !mudouOrdem)) { renderOrcamento(true); return; }
+  const antes = JSON.parse(JSON.stringify(listasDoc)), novo = JSON.parse(JSON.stringify(listasDoc));
+  novo.orcCats = { casal: [], Alex: [], Mari: [], ...(novo.orcCats || {}), [g]: nova };
+  if (mudouClasse) { const cl = JSON.parse(JSON.stringify(CLASSE)); ajustaClasse(cl, g, cat, fixo, [...new Set([...gruposCats()[g], ...ordem0])]); novo.classe = cl; }
+  orcFlash = g + '|' + cat; clearTimeout(flashT); flashT = setTimeout(() => { orcFlash = null; }, 1500);
+  grava(setDoc(doc(fs, 'config', 'listas'), novo));
+  if (mudouClasse) ofereceDesfazer(cat + ' agora é ' + (fixo ? 'fixo' : 'variável'), () => grava(setDoc(doc(fs, 'config', 'listas'), antes)));
+  renderOrcamento(true);
+}
 // o toque que terminou o "segurar" não abre a categoria
 $('ogrupos').addEventListener('click', e => { if (lp && lp.feito) { const vale = Date.now() < lp.ate; lp = null; if (vale) { e.preventDefault(); e.stopPropagation(); } } }, true);
 $('ogrupos').addEventListener('click', e => { const b = e.target.closest('button[data-nova]'); if (b) abrirNova(b.dataset.nova, b.dataset.tipo); });

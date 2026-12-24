@@ -688,7 +688,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=60"></script>
+<script type="module" src="./app.js?v=61"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -823,7 +823,13 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .barra.fina{height:5px;margin:0}
 .barra.fina i{background:light-dark(#3b5bb5,#6f8fe8)}
 .barra.fina i.alto{background:#f9a825}.barra.fina i.passou{background:#c62828}
-.orc .orow.segura::before{content:'';position:absolute;inset:0;background:light-dark(rgba(0,32,96,.10),rgba(143,176,255,.16));transform-origin:left;animation:enche .55s linear forwards;pointer-events:none}
+.orc .orow.segura::before{content:'';position:absolute;inset:0;background:light-dark(rgba(0,32,96,.10),rgba(143,176,255,.16));transform-origin:left;animation:enche .45s linear forwards;pointer-events:none}
+.orc li.arrastando{opacity:.35}
+.orc li.arrastando .orow{background:var(--soft)}
+.fantul{position:fixed;z-index:60;margin:0;pointer-events:none}
+.fantul li{background:var(--card);border:1px solid var(--line);border-radius:12px;box-shadow:0 12px 30px rgba(0,10,40,.3);padding:0 8px;transform:scale(1.02)}
+.og.arr .osec.alvo .osh b{color:light-dark(var(--navy),#8fb0ff)}
+body.arrastando{-webkit-user-select:none;user-select:none;cursor:grabbing}
 @keyframes enche{from{transform:scaleX(0)}to{transform:scaleX(1)}}
 .orc li.mudou .orow{animation:mudou 1.4s ease-out}
 /* cor via variável: light-dark() direto dentro de @keyframes derruba a aba no Chrome */
