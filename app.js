@@ -977,11 +977,15 @@ function aplicarCategorias(key, nomes, ren) {
 const TIPOS_CX = ['Guardei', 'Resgatei', 'Rendeu', 'Saldo inicial'];
 const donoNome = d => d === 'Casal' ? 'do casal' : d === 'Alex' ? 'do Alex' : 'da Mari';
 function saldoCx(dono, nome, semId) {
+  const b = itensCxBase(dono, nome, semId), pend = rendPendente(dono, nome);
+  return { saldo: b.saldo + pend.total, itens: b.itens, pendente: pend };
+}
+function itensCxBase(dono, nome, semId) {
   let saldo = 0; const itens = [];
   for (const m of movs.values()) {
     if (m.dono !== dono || m.caixinha !== nome) continue;
     const v = (m.tipo === 'Resgatei' ? -1 : 1) * (Number(m.valor) || 0);
-    saldo += v; itens.push({ id: m.id, tipo: m.tipo, data: m.data, nota: m.nota, valor: v, criado: m.criado || 0, manual: !m.auto, auto: !!m.auto });
+    saldo += v; itens.push({ id: m.id, tipo: m.tipo, data: m.data, nota: m.nota, valor: v, criado: m.criado || 0, manual: !m.auto, auto: !!m.auto, ref: m.ref || (m.auto ? m.mes : '') });
   }
   for (const r of rows.values()) {
     if (r.categoria !== nome || (r.pagamento !== 'Guardar' && r.pagamento !== 'Resgatar') || (semId && r.id === semId)) continue;
@@ -996,20 +1000,21 @@ function saldoCx(dono, nome, semId) {
 }
 function detalheCx(nome, itens, V) {
   const f = cx.form, ed = rend.ed && rend.ed.k === V + '|' + nome;
-  const lista = itens.slice().sort((a, b) => cmp(String(b.data), String(a.data)) || b.criado - a.criado).map(it =>
+  const lista = itens.filter(it => !it.auto).sort((a, b) => cmp(String(b.data), String(a.data)) || b.criado - a.criado).map(it =>
     `<li><span class="cxd">${esc(String(it.data).slice(8))}/${esc(String(it.data).slice(5, 7))}</span>` +
-    `<span class="cxn">${esc(it.tipo)}${it.nota ? ' · ' + esc(it.nota) : ''}${it.lanc ? '<i class="cxtag">lançamento</i>' : ''}${it.auto ? '<i class="cxtag">automático</i>' : ''}</span>` +
+    `<span class="cxn">${esc(it.tipo)}${it.nota ? ' · ' + esc(it.nota) : ''}${it.lanc ? '<i class="cxtag">lançamento</i>' : ''}</span>` +
     `<b class="${it.valor < 0 ? 'neg' : ''}">${it.valor < 0 ? '− ' : '+ '}${esc(brl.format(Math.abs(it.valor)))}</b>` +
     (it.manual ? `<button type="button" class="cxdel${cx.del === it.id ? ' conf' : ''}" data-del="${esc(it.id)}" aria-label="${cx.del === it.id ? 'Confirmar: apagar movimento' : 'Apagar movimento'}">${cx.del === it.id ? 'Apagar' : '×'}</button>` : '<span></span>') + `</li>`).join('');
   const movsTxt = lista ? `<p class="lbl">Movimentos</p><ul class="cxmov">${lista}</ul>` : '<p class="nota">Nenhum movimento ainda.</p>';
-  if (ed) return `<div class="cxdet">${editorRend()}${movsTxt}</div>`;
+  const rendTxt = blocoRendimentos(V, nome, itens);
+  if (ed) return `<div class="cxdet">${editorRend()}${movsTxt}${rendTxt}</div>`;
   return `<div class="cxdet">${linhaRend(V, nome)}` +
     `<div class="chips cxtipos" role="group" aria-label="Movimento">${TIPOS_CX.map(t => `<button type="button" data-tipo="${t}" aria-pressed="${f.tipo === t}">${t}</button>`).join('')}</div>` +
     `<label class="money"><span>R$</span><button type="button" class="vin" id="cxvalor" value="${esc(f.valor)}" data-ph="0,00" data-ok="Salvar" aria-label="Valor"></button></label>` +
     `<div class="two"><label>Data<input type="date" id="cxdata" value="${esc(f.data)}"></label><label>Anotação<input id="cxnota" autocomplete="off" autocapitalize="sentences" autocorrect="on" enterkeyhint="done" placeholder="Opcional" value="${esc(f.nota)}"></label></div>` +
     `<p class="aviso" id="cxaviso" hidden></p>` +
     `<div class="actions"><button class="primary" type="button" id="cxsalvarbtn" data-acao="cxsalvar">Salvar movimento</button></div>` +
-    movsTxt + `</div>`;
+    movsTxt + rendTxt + `</div>`;
 }
 function corpoEdicaoCx(dono) {
   const e = cx.edit, g = gruposCats();
@@ -1068,7 +1073,7 @@ $('cxgrupos').addEventListener('click', e => {
   const row = e.target.closest('.cxrow');
   if (row) {
     const id = V + '|' + row.dataset.cx;
-    cx.aberta = cx.aberta === id ? null : id; cx.del = null; rend.ed = null;
+    cx.aberta = cx.aberta === id ? null : id; cx.del = null; rend.ed = null; cx.rendTodos = false;
     cx.form = { tipo: 'Guardei', valor: '', data: hoje(), nota: '' };
     renderCaixinhas(true); return;
   }
@@ -1084,6 +1089,7 @@ $('cxgrupos').addEventListener('click', e => {
   if (b.dataset.add) { cx.edit.itens.push({ nome: b.dataset.add, del: false, nova: true }); renderCaixinhas(true); return; }
   if (b.dataset.rendp && rend.ed) { rend.ed.modo = b.dataset.rendp; renderCaixinhas(true); if (rend.ed.modo === 'outro') ativaValor($('rendpct')); return; }
   if (b.dataset.acao === 'rendmudar' && aberta) { abreEditorRend(V, aberta); return; }
+  if (b.dataset.acao === 'rendtodos') { cx.rendTodos = !cx.rendTodos; renderCaixinhas(true); return; }
   if (b.dataset.acao === 'rendcancelar') { rend.ed = null; renderCaixinhas(true); return; }
   if (b.dataset.acao === 'rendsalvar') { salvaRend(); return; }
   const acao = b.dataset.acao, i = Number(b.dataset.i);
@@ -1372,6 +1378,20 @@ const somaDias = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(
 const dm = d => String(d).slice(8, 10) + '/' + String(d).slice(5, 7);
 const fmtPct = p => String(Math.round(p * 100) / 100).replace('.', ',');
 const idRend = (dono, nome, mes) => 'rend-' + slug(dono) + '-' + slug(nome) + '-' + mes;
+const dia10 = mes => { let [a, m] = mes.split('-').map(Number); if (++m > 12) { m = 1; a++; } return a + '-' + String(m).padStart(2, '0') + '-10'; };   // o rendimento de um mês é lançado no dia 10 do mês seguinte
+const round2 = v => Math.round(v * 100) / 100;
+function rendMeses(dono, nome) {
+  const lista = listaRend(dono + '|' + nome);
+  return lista.some(e => e.pct > 0) && rend.cdi && rend.cdi.ultimo ? calculaRend(dono, nome, lista, rend.cdi) : new Map();
+}
+function rendPendente(dono, nome) {   // rendimento já ganho que ainda não virou lançamento (mês corrente e, até o dia 10, o anterior)
+  const out = { total: 0, meses: [] };
+  for (const [mes, a] of rendMeses(dono, nome)) {
+    if (movs.has(idRend(dono, nome, mes)) || round2(a.valor) < 0.01) continue;
+    out.total += a.valor; out.meses.push({ mes, valor: a.valor, ate: a.data });
+  }
+  return out;
+}
 const listaRend = k => (Array.isArray(RENDE[k]) ? RENDE[k] : []).filter(e => e && /^\d{4}-\d{2}-\d{2}$/.test(e.de)).slice().sort((a, b) => cmp(a.de, b.de));
 function taxaEm(lista, d) { let p = 0; for (const e of lista) { if (e.de <= d) p = Number(e.pct) || 0; else break; } return p; }
 function cdiAnual() { const c = rend.cdi, t = c && c.ultimo ? c.dias[c.ultimo] : null; return t == null ? null : (Math.pow(1 + t / 100, 252) - 1) * 100; }
@@ -1408,7 +1428,7 @@ function calculaRend(dono, nome, lista, cdi) {
   const ini = lista.find(e => e.pct > 0), meses = new Map();
   if (!ini || !cdi || !cdi.ultimo) return meses;
   const fl = new Map();
-  for (const it of saldoCx(dono, nome).itens) if (!it.auto) { const d = String(it.data); fl.set(d, (fl.get(d) || 0) + Math.round(it.valor * 100)); }
+  for (const it of itensCxBase(dono, nome).itens) if (!it.auto) { const d = String(it.data); fl.set(d, (fl.get(d) || 0) + Math.round(it.valor * 100)); }
   let cent = 0; for (const [d, v] of fl) if (d < ini.de) cent += v;
   let saldo = cent / 100;
   for (let d = ini.de; d <= cdi.ultimo; d = somaDias(d, 1)) {
@@ -1429,31 +1449,33 @@ function atualizaRend() {
     const chaves = Object.keys(RENDE).filter(k => k.includes('|'));
     if (!chaves.length) return;
     const inicios = chaves.map(k => (listaRend(k).find(e => e.pct > 0) || {}).de).filter(Boolean).sort();
+    const antes = rend.cdi && rend.cdi.ultimo;
     const cdi = inicios.length ? await buscaCDI(somaDias(inicios[0], -10)) : null;
-    const ops = []; let velho = false;
+    if (cdi && cdi.ultimo !== antes) agenda('caixinhas', 'faturas');   // saldo das caixinhas sobe com o CDI novo
+    const ops = [], hj = hoje();
     for (const k of chaves) {
       const i = k.indexOf('|'), dono = k.slice(0, i), nome = k.slice(i + 1), lista = listaRend(k);
       if (!lista.length || !(CAIXINHAS[dono] || []).includes(nome)) continue;
       const precisa = lista.some(e => e.pct > 0);
       if (precisa && !(cdi && cdi.ultimo)) continue;                    // sem CDI agora: não mexe em nada
       const quer = precisa ? calculaRend(dono, nome, lista, cdi) : new Map(), mes0 = lista[0].de.slice(0, 7);
-      const ate = cdi && cdi.ultimo ? cdi.ultimo : '0000';
+      const completo = mes => cdi && cdi.ultimo.slice(0, 7) > mes;      // este aparelho já tem o CDI do mês inteiro
       for (const [mes, a] of quer) {
-        const valor = Math.round(a.valor * 100) / 100, id = idRend(dono, nome, mes), atual = movs.get(id);
-        if (valor < 0.01) continue;
-        if (atual && Math.abs((Number(atual.valor) || 0) - valor) < 0.005 && atual.data === a.data) continue;
-        if (atual && String(atual.cdiAte || '') > ate) { velho = true; continue; }   // o outro celular já tem CDI mais novo
-        ops.push(['set', doc(fs, 'movimentos', id), { dono, caixinha: nome, tipo: 'Rendeu', valor, data: a.data, mes, nota: '', auto: true, cdiAte: ate, pessoa: '', criado: atual && atual.criado || Date.now() }]);
+        const post = dia10(mes), valor = round2(a.valor), id = idRend(dono, nome, mes), atual = movs.get(id);
+        if (hj < post || !completo(mes) || valor < 0.01) continue;
+        if (atual && Math.abs((Number(atual.valor) || 0) - valor) < 0.005 && atual.data === post && atual.ref === mes) continue;
+        ops.push(['set', doc(fs, 'movimentos', id), { dono, caixinha: nome, tipo: 'Rendeu', valor, data: post, mes: post.slice(0, 7), ref: mes, nota: '', auto: true, pessoa: '', criado: atual && atual.criado || Date.now() }]);
       }
       for (const m of movs.values()) {
-        if (!m.auto || m.dono !== dono || m.caixinha !== nome || String(m.mes) < mes0) continue;
-        const q = quer.get(m.mes), fica = m.id === idRend(dono, nome, m.mes) && q && Math.round(q.valor * 100) / 100 >= 0.01;
-        if (fica) continue;
-        if (precisa && m.id === idRend(dono, nome, m.mes) && (String(m.cdiAte || '') > ate || String(m.mes) > ate.slice(0, 7))) { velho = true; continue; }
+        if (!m.auto || m.dono !== dono || m.caixinha !== nome) continue;
+        const ref = String(m.ref || m.mes);
+        if (ref < mes0) continue;
+        const certo = m.id === idRend(dono, nome, ref), q = quer.get(ref);
+        if (certo && q && round2(q.valor) >= 0.01 && hj >= dia10(ref) && completo(ref)) continue;
+        if (certo && precisa && hj >= dia10(ref) && !completo(ref)) continue;   // falta CDI aqui: deixa como está
         ops.push(['del', doc(fs, 'movimentos', m.id)]);
       }
     }
-    if (velho && Date.now() - rend.forcou > 600e3) { rend.forcou = Date.now(); buscaCDI(somaDias(inicios[0] || hoje(), -10), true).then(() => atualizaRend()); }
     if (!ops.length) return;
     const agora = Date.now(); rend.escritas = rend.escritas.filter(t => agora - t < 600e3);
     if (rend.escritas.length > 40) { console.warn('rendimento: escritas demais, parei'); return; }   // trava de segurança
@@ -1474,7 +1496,7 @@ const diasEntre = (a, b) => Math.round((Date.parse(b + 'T12:00:00Z') - Date.pars
 function liquidoCx(dono, nome) {
   const lista = listaRend(dono + '|' + nome), cdi = rend.cdi, ini = lista.find(e => e.pct > 0);
   if (!ini || !cdi || !cdi.ultimo) return null;
-  const fl = saldoCx(dono, nome).itens.filter(it => !it.auto).map(it => ({ d: String(it.data), v: Math.round(it.valor * 100) / 100 }))
+  const fl = itensCxBase(dono, nome).itens.filter(it => !it.auto).map(it => ({ d: String(it.data), v: Math.round(it.valor * 100) / 100 }))
     .sort((a, b) => cmp(a.d, b.d) || b.v - a.v);
   const ap = [];
   const mov = m => {
@@ -1500,15 +1522,25 @@ function liquidoCx(dono, nome) {
 }
 function linhaRend(V, nome) {
   const lista = listaRend(V + '|' + nome), d0 = hoje(), p = taxaEm(lista, d0), prox = lista.find(e => e.de > d0);
-  let txt, sub = '', bt = 'Mudar';
-  if (p > 0) {
-    const m = movs.get(idRend(V, nome, d0.slice(0, 7)));
-    txt = 'Rende ' + fmtPct(p) + '% do CDI' + (m ? ' · este mês + ' + brl.format(Number(m.valor) || 0) + ' até ' + dm(m.data) : '');
-    const l = liquidoCx(V, nome);
-    if (l && l.bruto > 0.004) sub = 'Se resgatar hoje: ' + brl.format(l.liq) + ' (IR ' + brl.format(l.ir) + (l.iof >= 0.01 ? ' + IOF ' + brl.format(l.iof) : '') + ')';
-  } else if (prox && prox.pct > 0) txt = 'Vai render ' + fmtPct(prox.pct) + '% do CDI a partir de ' + dm(prox.de);
+  let txt, bt = 'Mudar';
+  if (p > 0) txt = 'Rende ' + fmtPct(p) + '% do CDI';
+  else if (prox && prox.pct > 0) txt = 'Vai render ' + fmtPct(prox.pct) + '% do CDI a partir de ' + dm(prox.de);
   else { txt = 'Rendimento automático desligado'; bt = 'Ligar'; }
-  return `<div class="cxrend"><span>${esc(txt)}${sub ? `<small>${esc(sub)}</small>` : ''}</span>${canWrite ? `<button type="button" class="lnk" data-acao="rendmudar">${bt}</button>` : ''}</div>`;
+  return `<div class="cxrend"><span>${esc(txt)}</span>${canWrite ? `<button type="button" class="lnk" data-acao="rendmudar">${bt}</button>` : ''}</div>`;
+}
+function blocoRendimentos(V, nome, itens) {   // rendimentos à parte, um por mês, longe dos guardar/resgatar
+  const ligado = listaRend(V + '|' + nome).some(e => e.pct > 0);
+  const meses = itens.filter(it => it.auto).map(it => ({ mes: String(it.ref), valor: it.valor, lancado: true }))
+    .concat(rendPendente(V, nome).meses).sort((a, b) => cmp(b.mes, a.mes));
+  if (!meses.length && !ligado) return '';
+  const total = meses.reduce((t, x) => t + x.valor, 0), mostra = cx.rendTodos ? meses : meses.slice(0, 3);
+  const li = mostra.map(x => `<li><span class="rm">${esc(mesCurto(x.mes + '-01'))}</span>` +
+    `<span class="rn">${x.lancado ? '' : esc('até ' + dm(x.ate) + ' · entra em ' + dm(dia10(x.mes)))}</span><b>+ ${esc(brl.format(x.valor))}</b></li>`).join('');
+  const l = ligado ? liquidoCx(V, nome) : null;
+  return `<div class="cxrendi"><p class="lbl">Rendimentos${meses.length ? `<b>+ ${esc(brl.format(total))}</b>` : ''}</p>` +
+    (meses.length ? `<ul class="rendl">${li}</ul>` : '<p class="nota">O rendimento aparece aqui depois do próximo dia útil.</p>') +
+    (meses.length > 3 ? `<button type="button" class="lnk" data-acao="rendtodos">${cx.rendTodos ? 'Ver menos' : 'Ver todos os meses (' + meses.length + ')'}</button>` : '') +
+    (l && l.bruto > 0.004 ? `<p class="nota">Se resgatar hoje: ${esc(brl.format(l.liq))} (IR ${esc(brl.format(l.ir))}${l.iof >= 0.01 ? ' + IOF ' + esc(brl.format(l.iof)) : ''})</p>` : '') + `</div>`;
 }
 function abreEditorRend(V, nome) {
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
@@ -1523,7 +1555,7 @@ function editorRend() {
     `<div class="chips" role="group" aria-label="Rendimento">${[['0', 'Não rende'], ['100', '100% do CDI'], ['outro', 'Outro %']].map(([v, t]) => `<button type="button" data-rendp="${v}" aria-pressed="${e.modo === v}">${t}</button>`).join('')}</div>` +
     (e.modo === 'outro' ? `<label class="money rendpct"><button type="button" class="vin" id="rendpct" value="${esc(e.pct)}" data-ph="100" data-ok="Salvar" aria-label="Porcentagem do CDI"></button><span>% do CDI</span></label>` : '') +
     `<div class="two"><label>A partir de<input type="date" id="renddata" value="${esc(e.de)}"></label></div>` +
-    `<p class="nota">Use o mesmo % que o banco paga. O app pega o CDI de cada dia útil no Banco Central${a ? ' (hoje ' + fmtPct(Math.round(a * 100) / 100) + '% ao ano)' : ''} e lança aqui um "Rendeu" por mês, que vai crescendo dia a dia. É o rendimento antes do imposto de renda, que o banco só desconta quando você resgata.</p>` +
+    `<p class="nota">Use o mesmo % que o banco paga. O app pega o CDI de cada dia útil no Banco Central${a ? ' (hoje ' + fmtPct(Math.round(a * 100) / 100) + '% ao ano)' : ''}. O saldo da caixinha sobe a cada dia útil, e o rendimento de cada mês entra em Rendimentos no dia 10 do mês seguinte. É o valor antes do imposto de renda, que o banco só desconta quando você resgata.</p>` +
     `<div class="actions"><button class="primary" type="button" data-acao="rendsalvar">Salvar</button><button type="button" data-acao="rendcancelar">Cancelar</button></div></div>`;
 }
 function salvaRend() {
