@@ -273,13 +273,41 @@ function renderFaturas() {
   $('fcards').innerHTML = CARTOES.map(c => {
     const x = f[c], total = zero(x.Alex + x.Mari);
     const itens = x.itens.slice().sort((a, b) => cmp(a.r.data, b.r.data) || (a.r.criado || 0) - (b.r.criado || 0));
-    const lis = itens.map(({ r, s }) => `<li><span>${esc(r.data.slice(8))}/${esc(r.data.slice(5, 7))}</span><span>${esc(r.nota || r.categoria || r.pagamento)} · ${esc(r.quem || '')}</span><b>${s < 0 ? '− ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b></li>`).join('');
-    return `<article class="cc" style="--g:${esc(gradCartao(c))}"><header><h3>${esc(c)}</h3><span class="big">${esc(brl.format(total))}</span></header>` +
+    const aberto = fatAberta && fatAberta.startsWith(c + '|') ? fatAberta.slice(c.length + 1) : '';
+    const num = (quem, val, cls, rot) => `<button type="button" class="${cls}" data-fat="${esc(c + '|' + quem)}" aria-expanded="${aberto === quem}"` +
+      ` aria-label="${esc(rot + ': ' + brl.format(val) + ' — ver lançamentos')}">${rot !== 'Total' ? `<span>${esc(rot)}</span>` : ''}<b>${esc(brl.format(val))}<i class="chev" aria-hidden="true"></i></b></button>`;
+    return `<article class="cc" style="--g:${esc(gradCartao(c))}"><header><h3>${esc(c)}</h3>${num('total', total, 'fnum big', 'Total')}</header>` +
       `<span class="sub">Compras ${esc(brl.format(x.compras))} · Pagamentos ${esc(brl.format(x.pagos))}</span>` +
-      `<div class="sp"><div><span>Alex</span><b>${esc(brl.format(zero(x.Alex)))}</b></div><div><span>Mari</span><b>${esc(brl.format(zero(x.Mari)))}</b></div></div>` +
-      (itens.length ? `<details><summary>Ver lançamentos (${itens.length})</summary><ul>${lis}</ul></details>` : `<span class="sub">Nada lançado neste cartão no mês.</span>`) + `</article>`;
+      `<div class="sp">${num('Alex', zero(x.Alex), 'fpes', 'Alex')}${num('Mari', zero(x.Mari), 'fpes', 'Mari')}</div>` +
+      (aberto ? listaFatura(itens, aberto, aberto === 'total' ? total : zero(x[aberto])) : '') + `</article>`;
   }).join('');
 }
+/* Lançamentos que formam o número tocado (total do cartão, ou a parte do Alex/da Mari).
+   Gasto dividido entre os dois: valor cheio riscado e, na frente, a parte de quem está sendo visto. */
+let fatAberta = null;
+function listaFatura(itens, V, soma) {
+  const lis = itens.map(({ r, s }) => {
+    const v = Number(r.valor) || 0, q = r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
+    const parte = V === 'total' ? 1 : V === 'Alex' ? (q === 'Alex' ? 1 : q === 'Os dois' ? pctAlex(r.categoria) : 0) : (q === 'Mari' ? 1 : q === 'Os dois' ? 1 - pctAlex(r.categoria) : 0);
+    if (!parte) return '';
+    const lista = r.aba === 'Casal' ? 'Lista do casal' : 'Lista ' + (r.aba === 'Alex' ? 'do Alex' : 'da Mari');
+    const outro = (r.aba === 'Alex' || r.aba === 'Mari') && (q === 'Alex' || q === 'Mari') && q !== r.aba;
+    const pagador = q === 'Os dois' ? 'Pagador: os dois (dividido)' : 'Pagador: ' + q;
+    const desc = [r.nota, r.categoria].filter(Boolean).join(' · ') || (s < 0 ? 'Pagamento da fatura' : r.pagamento);
+    const sn = s < 0 ? '− ' : '';
+    const valor = parte < 1 ? `<s>${sn}${esc(brl.format(v))}</s><b>${sn}${esc(brl.format(v * parte))}</b>` : `<b>${sn}${esc(brl.format(v))}</b>`;
+    return `<li><span class="fd">${esc(r.data.slice(8))}/${esc(r.data.slice(5, 7))}</span>` +
+      `<span class="fdesc"><b>${esc(desc)}</b><small>${esc(lista)} · <span class="${outro ? 'fout' : ''}">${esc(pagador)}</span></small></span>` +
+      `<span class="fv">${valor}</span></li>`;
+  }).join('');
+  if (!lis) return `<p class="fvazio">Nenhum lançamento ${V === 'total' ? 'neste cartão' : 'de ' + esc(V) + ' neste cartão'} no mês.</p>`;
+  return `<ul class="flista">${lis}<li class="fsoma"><span></span><span>Soma</span><b>${esc(brl.format(soma))}</b></li></ul>`;
+}
+$('fcards').addEventListener('click', e => {
+  const b = e.target.closest('[data-fat]'); if (!b) return;
+  fatAberta = fatAberta === b.dataset.fat ? null : b.dataset.fat;
+  renderFaturas();
+});
 
 /* ---------- orçamento ---------- */
 const ordem = g => ORC_CATS[g] || [];
