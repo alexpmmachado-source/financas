@@ -419,9 +419,9 @@ button.pbtn:disabled{cursor:default;opacity:1}
     <div class="ohero"><span id="olbl">Posso gastar</span><b id="otot">–</b></div>
     <div class="barra" aria-hidden="true"><i id="obar" style="width:0"></i></div>
     <p class="osub" id="osub"></p>
+    <div id="oresumo"></div>
   </section>
   <div id="ogrupos"></div>
-  <section class="card og" id="oinfo" aria-label="Resumo do orçamento"><div id="oresumo"></div></section>
   <p class="nota" id="onota">Toque numa categoria para editar ou excluir. Gasto = compras do mês na categoria + o que foi guardado na caixinha; o resgate só desconta o que foi guardado no mesmo mês.</p>
 </main>
 <style>
@@ -687,7 +687,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=58"></script>
+<script type="module" src="./app.js?v=59"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -793,15 +793,15 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .pit small{display:block;margin-top:2px;font-size:13.5px;color:var(--mut)}
 .pit.neg .pt1 b{color:light-dark(#c62828,#ff7b7b)}
 .pit.ok .pt1 b{color:light-dark(#2e7d32,#7ed67f)}
-#oinfo .painel{margin-top:4px}
-#oinfo .pit:last-child{padding-bottom:6px}
+#oresumo .ogt{margin-top:18px}
+#oresumo .painel{margin-top:4px}
+#oresumo .pit:last-child{padding-bottom:0}
 .pit .neg{color:light-dark(#c62828,#ff7b7b)}
 .pbt{display:block;width:100%;border:0;background:none;color:var(--ink);text-align:left;font:inherit;border-radius:12px}
 .pbt:active{background:var(--soft)}
 .pbt em{font-style:normal;color:light-dark(var(--navy),#8fb0ff)}
 .pbt .lapis{margin-left:6px}
 .pit small .mes{display:inline-block;margin:2px 0 0;font-size:11.5px;background:light-dark(#fff3cd,#4a3b00);color:light-dark(#6b4e00,#ffe08a);border-radius:99px;padding:1px 8px;font-weight:700}
-@media (min-width:960px){#v-orcamento>#oinfo{grid-column:1;grid-row:2}}
 .og{padding-top:16px;padding-bottom:8px}
 .ogt{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;font-size:17px;line-height:1.25}
 .osh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
