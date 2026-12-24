@@ -256,9 +256,8 @@ function cancelarLanc() {
 function doMes() { return [...rows.values()].filter(r => r.mes === state.mes); }
 function renderTopo() {
   $('mes').textContent = nomeMes(state.mes);
-  // saldo de quem está usando o app (antes ficava na aba Saldo): em conta, faturas a pagar, saldo livre e caixinhas
+  // saldo de quem está usando o app (antes ficava na aba Saldo): em conta, faturas a pagar e caixinhas
   const P = me === 'Mari' ? 'Mari' : 'Alex', sd = calcSaldo(P, state.mes);
-  $('tot').textContent = brl.format(sd.livre); $('tot').className = sd.livre < -0.004 ? 'neg' : '';
   const box = (rot, v, neg) => `<div><span>${rot}</span><b class="${neg && v < -0.004 ? 'neg' : ''}">${esc(num2.format(v))}</b></div>`;
   $('sum').innerHTML = box('Em conta', sd.conta, true) + box('Faturas', sd.faturas) + box('Nas caixinhas', sd.caixinhas);
   $('me').textContent = me ? 'Você: ' + me : 'Conta';
