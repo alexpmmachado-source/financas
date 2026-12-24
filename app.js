@@ -650,7 +650,7 @@ function renderOrcamento(forcar) {
   $('osub').textContent = 'Gasto ' + brl.format(zero(tG)) + ' de ' + brl.format(tO);
   const pct = tO > 0 ? Math.min(100, tG / tO * 100) : 0;
   $('obar').style.width = pct.toFixed(1) + '%'; $('obar').className = tG > tO + 0.004 ? 'passou' : pct >= 85 ? 'alto' : '';
-  $('oresumo').innerHTML = resumoOrc(V, FV);
+  $('oresumo').innerHTML = '';   // resumo (fixos/variáveis e comparação com o mês anterior) tirado a pedido; resumoOrc continua aqui se quiser voltar
 }
 /* Resumo: fixos x variáveis do mês e comparação com o mês anterior */
 function totalVisao(G, V) {
