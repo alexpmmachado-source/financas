@@ -527,6 +527,7 @@ function renderFaturas() {
     return `<article class="cc" style="--g:${esc(gradCartao(c))}"><header><h3>${esc(c)}</h3>${num('total', total, 'fnum big', 'Total')}</header>` +
       `<span class="sub">Compras ${esc(brl.format(x.compras))} · Pagamentos ${esc(brl.format(x.pagos))}</span>` +
       `<div class="sp">${num('Alex', zero(x.Alex), 'fpes', 'Alex')}${num('Mari', zero(x.Mari), 'fpes', 'Mari')}</div>` +
+      (total > 0.004 ? `<button type="button" class="fpagar" data-pagar="${esc(c)}">Pagar fatura</button>` : x.compras > 0.004 ? '<span class="fpaga">✓ Fatura paga</span>' : '') +
       (aberto ? listaFatura(itens, aberto, aberto === 'total' ? total : zero(x[aberto])) : '') + `</article>`;
   }).join('');
 }
@@ -552,10 +553,69 @@ function listaFatura(itens, V, soma) {
   return `<ul class="flista">${lis}<li class="fsoma"><span></span><span>Soma</span><b>${esc(brl.format(soma))}</b></li></ul>`;
 }
 $('fcards').addEventListener('click', e => {
+  const pg = e.target.closest('[data-pagar]'); if (pg) { abrirPagar(pg.dataset.pagar); return; }
   const b = e.target.closest('[data-fat]'); if (!b) return;
   fatAberta = fatAberta === b.dataset.fat ? null : b.dataset.fat;
   renderFaturas();
 });
+
+/* ---------- pagar fatura direto no cartão ----------
+   Grava o mesmo lançamento "Pagar <cartão>" que antes se fazia no Lançar: aba = de quem é a conta que paga,
+   quem = de quem é a parte da fatura que está sendo paga. "Total" vira dois lançamentos (parte do Alex e parte da Mari). */
+const pf = { c: null, parte: 'total', conta: 'Alex', partes: { total: 0, Alex: 0, Mari: 0 } };
+const valTxt = n => n > 0.004 ? n.toFixed(2).replace('.', ',') : '';
+function dataPadraoMes(mes) {
+  const h = hoje();
+  if (mes === h.slice(0, 7)) return h;
+  if (mes < h.slice(0, 7)) { const [y, m] = mes.split('-').map(Number); return mes + '-' + String(new Date(y, m, 0).getDate()).padStart(2, '0'); }
+  return mes + '-01';
+}
+function abrirPagar(c) {
+  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+  const x = calcFaturas(state.mes)[c]; if (!x) return;
+  const pos = v => Math.max(0, zero(v));
+  pf.c = c; pf.partes = { Alex: pos(x.Alex), Mari: pos(x.Mari) }; pf.partes.total = zero(pf.partes.Alex + pf.partes.Mari);
+  pf.parte = pf.partes.Alex > 0 && pf.partes.Mari > 0 ? 'total' : pf.partes.Mari > 0 ? 'Mari' : pf.partes.Alex > 0 ? 'Alex' : 'total';
+  pf.conta = /Mari/.test(c) ? 'Mari' : /Alex/.test(c) ? 'Alex' : (me === 'Mari' ? 'Mari' : 'Alex');
+  $('pft').textContent = 'Pagar fatura do ' + c;
+  $('pfp').textContent = 'Fatura de ' + nomeMes(state.mes).split(' ')[0].toLowerCase() + ': falta pagar ' + brl.format(pf.partes.total) + '.';
+  $('pfval').value = valTxt(pf.partes[pf.parte]);
+  $('pfdata').value = dataPadraoMes(state.mes);
+  $('pferr').hidden = true;
+  renderPagar(); $('pfat').hidden = false;
+}
+function renderPagar() {
+  const op = (k, rot) => `<button type="button" data-parte="${k}" aria-pressed="${pf.parte === k}"${k !== 'total' && pf.partes[k] <= 0.004 ? ' disabled' : ''}><span>${rot}</span><b>${esc(brl.format(pf.partes[k]))}</b></button>`;
+  $('pfpartes').innerHTML = op('total', 'Total') + op('Alex', 'Parte do Alex') + op('Mari', 'Parte da Mari');
+  $('pfconta').innerHTML = segHTML(['Alex', 'Mari'], pf.conta);
+}
+function fecharPagar() { fechaTeclado(); $('pfat').hidden = true; }
+$('pfpartes').addEventListener('click', e => { const b = e.target.closest('button[data-parte]'); if (!b) return; pf.parte = b.dataset.parte; $('pfval').value = valTxt(pf.partes[pf.parte]); renderPagar(); });
+$('pfconta').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; pf.conta = b.dataset.v; renderPagar(); });
+$('pfcancel').addEventListener('click', fecharPagar);
+$('pfat').addEventListener('click', e => { if (e.target === $('pfat')) fecharPagar(); });
+$('pfok').addEventListener('click', pagarFatura);
+$('pfval').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); pagarFatura(); } });
+function pagarFatura() {
+  const erroPf = t => { $('pferr').textContent = t; $('pferr').hidden = false; };
+  const v = num($('pfval').value), d = $('pfdata').value;
+  if (!(v > 0)) return erroPf('Digite o valor do pagamento.');
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(d)) return erroPf('Escolha a data do pagamento.');
+  const val = Math.round(v * 100) / 100, c = pf.c, agora = Date.now();
+  let partes;
+  if (pf.parte === 'Alex' || pf.parte === 'Mari') partes = [[pf.parte, val]];
+  else {
+    const A = pf.partes.Alex, M = pf.partes.Mari, T = A + M;
+    if (T <= 0.004) partes = [[pf.conta, val]];
+    else { const a = Math.round(val * A / T * 100) / 100; partes = [['Alex', a], ['Mari', Math.round((val - a) * 100) / 100]].filter(p => p[1] > 0.004); }
+  }
+  const base = { aba: pf.conta, data: d, mes: d.slice(0, 7), pagamento: 'Pagar ' + c, categoria: '', nota: 'Pagamento da fatura', pessoa: me || '', atualizado: agora };
+  const b = writeBatch(fs), ids = [];
+  partes.forEach(([q, x], i) => { const ref = doc(collection(fs, 'lancamentos')); ids.push(ref.id); b.set(ref, { ...base, quem: q, valor: x, criado: agora + i }); });
+  grava(b.commit());
+  fecharPagar();
+  ofereceDesfazer('Pagamento de ' + brl.format(val) + ' no ' + c + ' lançado', () => { const bd = writeBatch(fs); for (const id of ids) bd.delete(doc(fs, 'lancamentos', id)); grava(bd.commit()); });
+}
 
 /* ---------- orçamento ---------- */
 const ordem = g => ORC_CATS[g] || [];
@@ -739,7 +799,8 @@ const oed = { g: null, cat: null, esc: 'mes', btn: null };
 function fecharOed() { fechaTeclado(); $('oed').hidden = true; oed.sal = null; if (oed.btn && oed.btn.isConnected) oed.btn.focus(); else { const b = $('ogrupos').querySelector(`button[data-g="${CSS.escape(oed.g || '')}"][data-cat="${CSS.escape(oed.cat || '')}"]`); if (b) b.focus(); } }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
-  if (!$('oed').hidden) fecharOed();
+  if (!$('pfat').hidden) fecharPagar();
+  else if (!$('oed').hidden) fecharOed();
   else if (cx.edit) { cx.edit = null; renderCaixinhas(true); }
   else if (!$('conta').hidden) $('conta').hidden = true;
 });

@@ -328,6 +328,18 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .cc .fv s{font-size:12.5px;opacity:.7}
 .cc .fsoma{font-weight:700}
 .cc .fsoma b{white-space:nowrap}
+.cc .fpagar{border:0;background:rgba(255,255,255,.94);color:#14161a;border-radius:12px;min-height:46px;font-size:16px;font-weight:700;display:flex;align-items:center;justify-content:center;gap:8px}
+.cc .fpagar:active{background:#fff}
+.cc .fpaga{display:flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border-radius:12px;background:rgba(255,255,255,.16);font-weight:700;font-size:15px}
+.pfpartes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-top:4px}
+.pfpartes button{border:1.5px solid var(--line);background:var(--card);border-radius:12px;padding:8px 6px;display:grid;gap:2px;text-align:center;color:var(--ink);font:inherit}
+.pfpartes button span{font-size:12.5px;color:var(--mut);font-weight:700}
+.pfpartes button b{font-size:14.5px;white-space:nowrap}
+.pfpartes button[aria-pressed=true]{border-color:var(--navy);background:var(--navy);color:#fff}
+.pfpartes button[aria-pressed=true] span{color:rgba(255,255,255,.85)}
+.pfpartes button:disabled{opacity:.45}
+.pfdata{display:grid;gap:6px;margin-top:6px;font-size:14px;font-weight:700;color:var(--mut)}
+.pfdata input{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;padding:0 12px;font-size:16px;font-weight:400;color:var(--ink);width:100%}
 .cc .fvazio{margin:0;padding:10px 12px;background:rgba(0,0,0,.2);border-radius:12px;font-size:14px}
 </style>
 <main class="wrap" id="v-faturas" hidden>
@@ -341,7 +353,7 @@ button.pbtn:disabled{cursor:default;opacity:1}
   <section class="card" aria-labelledby="ftot">
     <h2 id="ftot">Faturas do mês</h2>
     <div class="pp" id="fpess"></div>
-    <p class="nota" id="fnota">Faturas por mês do calendário, como na planilha: compras no cartão menos os pagamentos (Pagar) lançados no mês.</p>
+    <p class="nota" id="fnota">Faturas por mês do calendário: compras no cartão menos os pagamentos do mês. Para pagar, toque em Pagar fatura no cartão.</p>
   </section>
   <div class="cards" id="fcards"></div>
 </main>
@@ -403,7 +415,7 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .onome input{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;padding:0 12px;font-size:17px;font-weight:400;color:var(--ink);width:100%}
 .orc .mes{font-size:12px;background:light-dark(#fff3cd,#4a3b00);color:light-dark(#6b4e00,#ffe08a);border-radius:99px;padding:1px 7px;margin-left:6px;font-weight:700}
 .ed{position:fixed;inset:0;z-index:12;background:rgba(0,10,40,.55);display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 50vh;overflow:auto;overscroll-behavior:contain}
-@media (pointer:coarse){html:has(#oed:not([hidden])){overflow:hidden}}
+@media (pointer:coarse){html:has(#oed:not([hidden])),html:has(#pfat:not([hidden])){overflow:hidden}}
 .ed[hidden]{display:none}
 .ed>div{background:var(--card);border-radius:20px;padding:16px;width:min(460px,100%);display:grid;gap:10px;animation:desce .2s ease-out;flex:none}
 .ed .money input,.ed .money .vin{font-size:30px}
@@ -498,6 +510,18 @@ button.pbtn:disabled{cursor:default;opacity:1}
     <div class="seg" id="oesc" role="group" aria-label="Vale para"></div>
     <p class="err" id="oerr" hidden></p>
     <div class="actions" style="margin-top:4px"><button class="primary" id="osalvar" type="button">Salvar</button><button id="opadrao" type="button" hidden>Voltar ao padrão</button><button id="ocancel" type="button">Cancelar</button></div>
+  </div>
+</div>
+<div class="ed" id="pfat" hidden role="dialog" aria-modal="true" aria-labelledby="pft">
+  <div>
+    <h2 id="pft">Pagar fatura</h2>
+    <p id="pfp"></p>
+    <div class="pfpartes" id="pfpartes" role="group" aria-label="O que pagar"></div>
+    <label class="money" style="margin-top:2px"><span>R$</span><button type="button" class="vin" id="pfval" value="" data-ph="0,00" data-ok="Pagar" aria-label="Valor do pagamento"></button></label>
+    <div class="tipol"><span>Sai da conta de</span><div class="seg" id="pfconta" role="group" aria-label="Sai da conta de"></div></div>
+    <label class="pfdata">Data do pagamento<input type="date" id="pfdata"></label>
+    <p class="err" id="pferr" hidden></p>
+    <div class="actions" style="margin-top:4px"><button class="primary" id="pfok" type="button">Pagar</button><button id="pfcancel" type="button">Cancelar</button></div>
   </div>
 </div>
 
@@ -688,7 +712,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=63"></script>
+<script type="module" src="./app.js?v=64"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
