@@ -69,7 +69,7 @@ let orcLoaded = false;
 let me = null, canWrite = true, loaded = false, pendente = false, acessoNegado = false;
 let unsubs = [];
 const rows = new Map();
-const state = { mes: hoje().slice(0, 7), filtro: 'Todos', edit: null, form: null, ovisao: null, sel: null, selDel: false };
+const state = { mes: hoje().slice(0, 7), filtro: 'Todos', edit: null, form: null, ovisao: null, sel: null, selDel: false, busca: '', bescopo: 'mes' };
 function novoForm(aba) {
   aba = LISTAS[aba] ? aba : (me && LISTAS[me] ? me : 'Casal');
   return { aba, valor: '', cat: '', pag: '', quem: '', data: hoje(), nota: '', passo: 'valor', ok: { valor: false, cat: false, pag: false, quem: false } };
@@ -168,27 +168,57 @@ function renderTopo() {
   $('sum').innerHTML = QUEM.map(q => `<div><span>${esc(q)}</span><b>${esc(num2.format(por[q]))}</b></div>`).join('');
   $('me').textContent = me ? 'Você: ' + me : 'Conta';
 }
+/* Busca: sem diferença de maiúsculas e acentos; cada palavra precisa aparecer em algum lugar do lançamento
+   (categoria, anotação, pagamento, quem, lista, valor, data ou nome do mês). */
+const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+function textoBusca(r) {
+  const v = Number(r.valor) || 0, dd = String(r.data || ''), m = Number(dd.slice(5, 7));
+  return semAcento([r.categoria, r.nota, r.pagamento, r.quem, r.aba === 'Casal' ? 'lista do casal' : 'lista ' + (r.aba === 'Alex' ? 'do Alex' : 'da Mari'),
+    num2.format(v), v.toFixed(2), v.toFixed(2).replace('.', ','), String(v).replace('.', ','),
+    dd.slice(8) + '/' + dd.slice(5, 7) + '/' + dd.slice(0, 4), m ? MESES[m - 1] : ''].join(' | '));
+}
 function renderLista() {
   $('filtro').innerHTML = segHTML(['Todos', ...ABAS], state.filtro);
-  let list = doMes();
+  const termos = semAcento(state.busca).replace(/r\$/g, ' ').split(/\s+/).filter(Boolean), buscando = termos.length > 0;
+  $('blimpa').hidden = !state.busca; $('bescopo').hidden = !buscando;
+  $('ltitle').textContent = buscando && state.bescopo === 'tudo' ? 'Todos os lançamentos' : 'Lançamentos do mês';
+  if (buscando) $('bescopo').innerHTML = segHTML(['Este mês', 'Todos os meses'], state.bescopo === 'tudo' ? 'Todos os meses' : 'Este mês');
+  let list = buscando && state.bescopo === 'tudo' ? [...rows.values()] : doMes();
   if (state.filtro !== 'Todos') list = list.filter(r => r.aba === state.filtro);
+  if (buscando) list = list.filter(r => { const t = textoBusca(r); return termos.every(x => t.includes(x)); });
   list.sort((a, b) => cmp(b.data, a.data) || (b.criado || 0) - (a.criado || 0));
-  $('cnt').textContent = list.length ? list.length + (list.length === 1 ? ' lançamento' : ' lançamentos') : '';
+  if (buscando) {
+    const gastos = list.filter(ehGasto).reduce((s, r) => s + (Number(r.valor) || 0), 0);
+    $('cnt').textContent = list.length ? list.length + (list.length === 1 ? ' resultado' : ' resultados') + (gastos ? ' · ' + brl.format(gastos) + ' em gastos' : '') : '';
+    $('vazio').textContent = state.bescopo === 'tudo' ? 'Nada encontrado.' : 'Nada encontrado neste mês. Tente em "Todos os meses".';
+  } else {
+    $('cnt').textContent = list.length ? list.length + (list.length === 1 ? ' lançamento' : ' lançamentos') : '';
+    $('vazio').textContent = 'Nenhum lançamento neste mês.';
+  }
   $('vazio').hidden = !(loaded && list.length === 0);
+  const LIM = 200, total = list.length;
+  if (total > LIM) list = list.slice(0, LIM);
   $('lista').innerHTML = list.map(r => {
     const d = new Date(Number(r.data.slice(0, 4)), Number(r.data.slice(5, 7)) - 1, Number(r.data.slice(8, 10)));
+    const outroMes = r.mes !== state.mes, embaixo = outroMes ? MESES[d.getMonth()].slice(0, 3) + '/' + String(d.getFullYear()).slice(2) : SEM[d.getDay()];
     const tit = r.categoria || r.pagamento;
     const sub = [r.nota, r.aba === 'Casal' ? 'lista do casal' : 'lista ' + (r.aba === 'Alex' ? 'do Alex' : 'da Mari'), r.quem].filter(Boolean).join(' · ');
     const mais = r.pagamento === 'Entrada' || r.pagamento === 'Resgatar';
     const aberto = state.sel === r.id;
-    return `<li class="${aberto ? 'sel' : ''}"><button type="button" class="lrow" data-id="${esc(r.id)}" aria-expanded="${aberto}"><span class="dia"><b>${esc(r.data.slice(8))}</b><span>${SEM[d.getDay()]}</span></span>` +
+    return `<li class="${aberto ? 'sel' : ''}"><button type="button" class="lrow" data-id="${esc(r.id)}" aria-expanded="${aberto}"><span class="dia"><b>${esc(r.data.slice(8))}</b><span>${esc(embaixo)}</span></span>` +
       `<span class="mid"><b>${esc(tit)}</b><span>${esc(sub)}</span></span>` +
       `<span class="val"><b class="${mais ? 'mais' : ''}">${mais ? '+ ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b>` +
       `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span></button>` +
       (aberto ? `<div class="lacoes"><button type="button" class="led" data-acao="editar" data-id="${esc(r.id)}">Editar</button>` +
         `<button type="button" class="lex${state.selDel ? ' conf' : ''}" data-acao="excluir" data-id="${esc(r.id)}">${state.selDel ? 'Toque de novo para excluir' : 'Excluir'}</button></div>` : '') + `</li>`;
-  }).join('');
+  }).join('') + (total > LIM ? `<li class="lmais">Mostrando ${LIM} de ${total}. Escreva mais para refinar a busca.</li>` : '');
 }
+function limpaBusca() { state.busca = ''; $('busca').value = ''; state.sel = null; state.selDel = false; renderLista(); }
+$('busca').addEventListener('input', e => { state.busca = e.target.value; state.sel = null; state.selDel = false; renderLista(); });
+$('busca').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') { e.stopPropagation(); limpaBusca(); } });
+$('busca').addEventListener('search', e => { if (!e.target.value) limpaBusca(); });
+$('blimpa').addEventListener('click', () => { limpaBusca(); $('busca').focus(); });
+$('bescopo').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.bescopo = b.dataset.v === 'Todos os meses' ? 'tudo' : 'mes'; state.sel = null; state.selDel = false; renderLista(); });
 const zero = x => Math.abs(x) < 0.005 ? 0 : x;
 function pctAlex(cat) { const c = divisao.categorias || {}; const v = c[cat]; return typeof v === 'number' ? v : (typeof divisao.padrao === 'number' ? divisao.padrao : 0.5); }
 function calcFaturas(mes) {
