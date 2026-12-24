@@ -27,6 +27,15 @@ const QUEM_PADRAO = { Casal: 'Os dois', Alex: 'Alex', Mari: 'Mari' };
 let LISTAS = { Casal: { quem: 'Os dois', cats: [], pags: [] }, Alex: { quem: 'Alex', cats: [], pags: [] }, Mari: { quem: 'Mari', cats: [], pags: [] } };
 let COR = {}, CARTOES = [], GRAD = {}, ORC_CATS = { casal: [], Alex: [], Mari: [] }, PESSOAS = {};
 let pessoasCarregadas = false, listasDoc = null;
+/* Categorias fixas x variáveis (só muda a arrumação na hora de lançar).
+   base = como fica uma categoria nova; excecoes = as que fogem da base. Grupo sem entrada (Mari, por enquanto)
+   continua separado pela caixinha. Fica salvo em config/listas.classe quando as categorias mudam. */
+const CLASSE_PADRAO = {
+  casal: { base: 'variavel', excecoes: ['Aluguel', 'Internet', 'Casamento', 'Casa', 'Viagem', 'Lazer Casal'] },
+  Alex: { base: 'fixo', excecoes: ['Lazer Individual'] }
+};
+let CLASSE = CLASSE_PADRAO;
+const ehFixo = (g, c) => { const k = CLASSE[g]; if (!k) return null; const e = (k.excecoes || []).includes(c); return k.base === 'fixo' ? !e : e; };
 let CAIXINHAS = { Casal: [], Alex: [], Mari: [] }, cxLoaded = false;
 const movs = new Map();
 const cx = { visao: null, aberta: null, form: null, del: null, edit: null };
@@ -80,12 +89,16 @@ function renderForm() {
   const colunas = cols => `<div class="cols" style="--n:${cols.length}">` + cols.map(([tit, itens]) => `<div class="col"><p class="ctit">${esc(tit)}</p>${itens || '<p class="cvazio">Nenhuma</p>'}</div>`).join('') + `</div>`;
   const comCaixinha = new Set([...(CAIXINHAS.Casal || []), ...(f.aba !== 'Casal' ? (CAIXINHAS[f.aba] || []) : [])]);
   const btnCat = c => `<button type="button" data-v="${esc(c)}" aria-pressed="${c === f.cat}">${esc(c)}</button>`;
-  const porCaixinha = cats => colunas([['Sem caixinha', cats.filter(c => !comCaixinha.has(c)).map(btnCat).join('')], ['Com caixinha', cats.filter(c => comCaixinha.has(c)).map(btnCat).join('')]]);
-  if (f.aba === 'Casal') $('cats').innerHTML = porCaixinha(L.cats);
+  // Duas colunas sem título: fixas à esquerda, variáveis à direita (grupo sem classificação: pela caixinha, como antes)
+  const duas = (esq, dir) => `<div class="cols" style="--n:2"><div class="col">${esq.map(btnCat).join('')}</div><div class="col">${dir.map(btnCat).join('')}</div></div>`;
+  const porTipo = (g, cats) => CLASSE[g]
+    ? duas(cats.filter(c => ehFixo(g, c)), cats.filter(c => !ehFixo(g, c)))
+    : duas(cats.filter(c => !comCaixinha.has(c)), cats.filter(c => comCaixinha.has(c)));
+  if (f.aba === 'Casal') $('cats').innerHTML = porTipo('casal', L.cats);
   else {
     const doCasal = new Set(LISTAS.Casal.cats);
-    $('cats').innerHTML = `<p class="ptit">Individuais</p>` + porCaixinha(L.cats.filter(c => !doCasal.has(c))) +
-      `<p class="ptit p2">Do casal</p>` + porCaixinha(L.cats.filter(c => doCasal.has(c)));
+    $('cats').innerHTML = `<p class="ptit">Individuais</p>` + porTipo(f.aba, L.cats.filter(c => !doCasal.has(c))) +
+      `<p class="ptit p2">Do casal</p>` + porTipo('casal', L.cats.filter(c => doCasal.has(c)));
   }
   const grupoPag = p => p === 'Guardar' || p === 'Resgatar' ? 0 : CARTOES.includes(p) ? 2 : 1;
   const posConta = p => p === 'Entrada' ? 0 : p === 'Débito' ? 1 : 2;
@@ -730,6 +743,10 @@ function aplicarCategorias(key, nomes, ren) {
   for (const c of nomes) if (!nova.includes(c)) nova.push(c);
   if (atual.includes(outrosNome)) nova.push(outrosNome);
   base.orcCats[key] = nova;
+  // fixas/variáveis acompanham renomear e excluir
+  const cl = JSON.parse(JSON.stringify(CLASSE));
+  if (cl[key]) cl[key].excecoes = (cl[key].excecoes || []).map(c => ren.get(c) || c).filter(c => nomes.includes(c));
+  base.classe = cl;
   const ops = [['set', doc(fs, 'config', 'listas'), base]];
   if (ren.size) {
     const O = key === 'Alex' ? 'Mari' : 'Alex', q = r => r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
@@ -981,6 +998,7 @@ function conectar() {
       CARTOES = Array.isArray(d.cartoes) ? d.cartoes : [];
       COR = d.cores || {}; GRAD = d.gradientes || {};
       ORC_CATS = { casal: [], Alex: [], Mari: [], ...(d.orcCats || {}) };
+      CLASSE = d.classe && typeof d.classe === 'object' ? d.classe : CLASSE_PADRAO;
       rebuildOrc();
     }
     renderAll();
