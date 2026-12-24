@@ -244,7 +244,8 @@ function textoBusca(r) {
     dd.slice(8) + '/' + dd.slice(5, 7) + '/' + dd.slice(0, 4), m ? MESES[m - 1] : '', r.parcelas > 1 ? 'parcelado parcela ' + r.parcela + '/' + r.parcelas : ''].join(' | '));
 }
 /* ---------- filtros da tabela de lançamentos (computador) ---------- */
-const FKEY = { categoria: r => r.categoria || r.pagamento || '—', quem: r => r.quem || '—', pagamento: r => r.pagamento || '—' };
+const SEMCAT = 'Sem categoria';
+const FKEY = { categoria: r => r.categoria || SEMCAT, quem: r => r.quem || '—', pagamento: r => r.pagamento || '—' };
 const FNOME = { de: 'Data', categoria: 'Categoria', quem: 'Quem', pagamento: 'Pagamento', valor: 'Valor' };
 let baseFiltro = [], fTimer = 0;
 function filtrosAtivos() { const F = state.filt; return !!(F.categoria || F.quem || F.pagamento || F.vmin || F.vmax || F.de || F.ate); }
@@ -285,7 +286,7 @@ function opcoesFiltro(c) {   // valores da coluna, já com os outros filtros apl
   const cont = new Map();
   for (const r of aplicaFiltros(baseFiltro, c)) { const k = FKEY[c](r); cont.set(k, (cont.get(k) || 0) + 1); }
   for (const v of state.filt[c] || []) if (!cont.has(v)) cont.set(v, 0);
-  return [...cont].sort((a, b) => COL.compare(a[0], b[0]));
+  return [...cont].sort((a, b) => (a[0] === SEMCAT) - (b[0] === SEMCAT) || COL.compare(a[0], b[0]));
 }
 function conteudoFiltro(c) {
   const F = state.filt, rod = `<div class="fprod"><button type="button" data-fp="limpar">Limpar</button><button type="button" class="primary" data-fp="ok">OK</button></div>`;
@@ -351,7 +352,7 @@ function renderLista() {
   if (buscando) list = list.filter(r => { const t = textoBusca(r); return termos.every(x => t.includes(x)); });
   baseFiltro = list; list = aplicaFiltros(list);
   const o = state.ordem || { c: 'data', d: -1 };
-  const CHAVE = { categoria: r => r.categoria || r.pagamento, nota: r => r.nota || '', aba: r => r.aba || '', quem: r => r.quem || '', pagamento: r => r.pagamento || '' }[o.c];
+  const CHAVE = { categoria: r => r.categoria || '\uffff', nota: r => r.nota || '', aba: r => r.aba || '', quem: r => r.quem || '', pagamento: r => r.pagamento || '' }[o.c];
   list.sort(o.c === 'valor' ? (a, b) => o.d * ((Number(a.valor) || 0) - (Number(b.valor) || 0)) || cmp(b.data, a.data)
     : CHAVE ? (a, b) => o.d * COL.compare(CHAVE(a), CHAVE(b)) || cmp(b.data, a.data)
     : (a, b) => o.d * (cmp(a.data, b.data) || (a.criado || 0) - (b.criado || 0)));
@@ -379,7 +380,7 @@ function renderLista() {
     const aberto = state.sel === r.id;
     return `<li class="${aberto ? 'sel' : ''}"><button type="button" class="lrow" data-id="${esc(r.id)}" aria-expanded="${aberto}"><span class="dia"><b>${esc(r.data.slice(8))}</b><span>${esc(embaixo)}</span></span>` +
       `<span class="mid"><b>${esc(tit)}</b><span>${esc(sub)}</span></span>` +
-      `<span class="dk c-cat">${esc(tit)}</span><span class="dk c-nota">${esc([r.nota, r.parcelas > 1 ? 'parcela ' + r.parcela + '/' + r.parcelas : ''].filter(Boolean).join(' · '))}</span>` +
+      `<span class="dk c-cat">${r.categoria ? esc(r.categoria) : '<i class="semcat">—</i>'}</span><span class="dk c-nota">${esc([r.nota, r.parcelas > 1 ? 'parcela ' + r.parcela + '/' + r.parcelas : ''].filter(Boolean).join(' · '))}</span>` +
       `<span class="dk c-aba">${esc(r.aba || '')}</span><span class="dk c-quem">${esc(r.quem || '')}</span>` +
       `<span class="val"><b class="${mais ? 'mais' : ''}">${mais ? '+ ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b>` +
       `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span></button>` +
