@@ -339,6 +339,17 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .barra{height:8px;border-radius:99px;background:var(--soft);overflow:hidden;margin-top:6px}
 .barra i{display:block;height:100%;border-radius:99px;background:#2e7d32}
 .barra i.alto{background:#f9a825}.barra i.passou{background:#c62828}
+.ores{display:grid;gap:12px;margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
+.ofv-t{display:flex;justify-content:space-between;align-items:baseline;gap:10px}
+.ofv-t b{font-size:15px}
+.ofv-t span{font-size:14px;color:var(--mut);white-space:nowrap}
+.ofv small{display:block;margin-top:4px;font-size:13px;color:var(--mut)}
+.ocomp{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);font-size:14px}
+.ocomp p{margin:4px 0 0;color:var(--mut);line-height:1.4}
+.ocomp p b{color:var(--ink)}
+.ocomp .ocomp-t{margin:0;font-weight:700;color:var(--ink);font-size:15px}
+.ocomp .sobe{color:light-dark(#c62828,#ff8a80);font-weight:700}
+.ocomp .desce{color:light-dark(#2e7d32,#7bd88f);font-weight:700}
 #ogrupos{display:grid;gap:16px}
 .gtit{margin:-18px -18px 6px;padding:14px 18px;background:var(--navy);color:#fff;font-size:18px;line-height:1.25;border-radius:17px 17px 0 0}
 .orc .l2 b{color:var(--ink)}
@@ -377,9 +388,10 @@ button.pbtn:disabled{cursor:default;opacity:1}
     <div class="ohero"><span id="olbl">Posso gastar</span><b id="otot">–</b></div>
     <div class="barra" aria-hidden="true"><i id="obar" style="width:0"></i></div>
     <p class="osub" id="osub"></p>
+    <div id="oresumo"></div>
   </section>
   <div id="ogrupos"></div>
-  <p class="nota" id="onota">Toque numa categoria para mudar o orçamento. Gasto conta os lançamentos do mês nessa categoria; Resgatar desconta. As caixinhas ainda ficam só na planilha.</p>
+  <p class="nota" id="onota">Toque numa categoria para editar ou excluir. Gasto = compras do mês na categoria + o que foi guardado na caixinha; o resgate só desconta o que foi guardado no mesmo mês.</p>
 </main>
 <style>
 #cxgrupos{display:grid;gap:16px}
@@ -600,6 +612,6 @@ button:not(:disabled):active,.tabs a:active{transform:scale(.95)}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=32"></script>
+<script type="module" src="./app.js?v=33"></script>
 </body>
 </html>

@@ -427,15 +427,15 @@ function orcEf(g, cat) {
   return { v: valPadrao(g, cat), mes: false };
 }
 const share = (P, cat) => P === 'Alex' ? pctAlex(cat) : 1 - pctAlex(cat);
-function calcGastos(mes) {
-  const list = [...rows.values()].filter(r => r.mes === mes);
+function calcGastos(mes, ate) {
+  const list = [...rows.values()].filter(r => r.mes === mes && (!ate || String(r.data) <= ate));
   const casalCats = ordem('casal').filter(c => c !== 'Outros Casal');
   const sg = r => r.pagamento === 'Resgatar' ? -1 : 1, val = r => Number(r.valor) || 0, q = r => r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
   const G = { casal: {}, Alex: {}, Mari: {} };
   const cxMes = (dono, nome) => {
     if (!(CAIXINHAS[dono] || []).includes(nome)) return 0;
     let x = 0;
-    for (const m of movs.values()) if (m.dono === dono && m.caixinha === nome && String(m.data).slice(0, 7) === mes) { if (m.tipo === 'Guardei') x += Number(m.valor) || 0; else if (m.tipo === 'Resgatei') x -= Number(m.valor) || 0; }
+    for (const m of movs.values()) if (m.dono === dono && m.caixinha === nome && String(m.data).slice(0, 7) === mes && (!ate || String(m.data) <= ate)) { if (m.tipo === 'Guardei') x += Number(m.valor) || 0; else if (m.tipo === 'Resgatei') x -= Number(m.valor) || 0; }
     return x;
   };
   // Gasto de uma categoria = compras + o que foi guardado na caixinha no mês (já descontado o que foi resgatado).
@@ -494,17 +494,19 @@ function renderOrcamento(forcar) {
   if (!orcLoaded) { $('otot').textContent = '–'; $('osub').textContent = 'Carregando…'; $('ogrupos').innerHTML = '<section class="card"><p class="vazio">Carregando orçamento…</p></section>'; return; }
   const G = calcGastos(state.mes);
   let tO = 0, tG = 0, html = '';
+  const FV = { fO: 0, fG: 0, vO: 0, vG: 0 };
+  const soma = (g, cat, o, gasto) => { if (ehFixo(g, cat)) { FV.fO += o; FV.fG += gasto; } else { FV.vO += o; FV.vG += gasto; } };
   const bloco = (titulo, key, lis, orcado) => grupo(titulo,
     (lis ? `<ul class="orc">${lis}</ul>` : '<p class="nota">Nenhuma categoria ainda.</p>') +
     `<div class="edfoot"><button type="button" class="mais" data-nova="${esc(key)}" aria-label="Adicionar categoria ${esc(key === 'casal' ? 'do casal' : key === 'Alex' ? 'do Alex' : 'da Mari')}">+</button></div>`, orcado);
   if (V === 'Casal') {
-    const lis = ordem('casal').map(cat => { const o = orcEf('casal', cat), g = G.casal[cat] || 0; tO += o.v; tG += g; return linhaOrc('casal', cat, o, g); }).join('');
+    const lis = ordem('casal').map(cat => { const o = orcEf('casal', cat), g = G.casal[cat] || 0; tO += o.v; tG += g; soma('casal', cat, o.v, g); return linhaOrc('casal', cat, o, g); }).join('');
     html = bloco('Despesas do casal', 'casal', lis, tO);
   } else {
     let tC = 0;
-    const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; tC += o.v; return linhaOrc('casal', cat, o, g); }).join('');
+    const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; tC += o.v; soma('casal', cat, o.v, g); return linhaOrc('casal', cat, o, g); }).join('');
     let tI = 0;
-    const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; tI += o.v; return linhaOrc(V, cat, o, g); }).join('');
+    const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; tI += o.v; soma(V, cat, o.v, g); return linhaOrc(V, cat, o, g); }).join('');
     html = bloco('Individual', V, lisI, tI) + bloco('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), 'casal', lisC, tC);
   }
   $('ogrupos').innerHTML = html;
@@ -514,6 +516,46 @@ function renderOrcamento(forcar) {
   $('osub').textContent = 'Gasto ' + brl.format(zero(tG)) + ' de ' + brl.format(tO);
   const pct = tO > 0 ? Math.min(100, tG / tO * 100) : 0;
   $('obar').style.width = pct.toFixed(1) + '%'; $('obar').className = tG > tO + 0.004 ? 'passou' : pct >= 85 ? 'alto' : '';
+  $('oresumo').innerHTML = resumoOrc(V, FV);
+}
+/* Resumo: fixos x variáveis do mês e comparação com o mês anterior */
+function totalVisao(G, V) {
+  const m = new Map(), add = (c, x) => m.set(c, (m.get(c) || 0) + x);
+  for (const c of ordem('casal')) add(c, V === 'Casal' ? (G.casal[c] || 0) : (G[V][c] || 0));
+  if (V !== 'Casal') for (const c of ordem(V)) add(c, G[V][c] || 0);
+  let t = 0; for (const x of m.values()) t += x;
+  return { t, m };
+}
+function resumoOrc(V, FV) {
+  const barra = (g, o) => { const p = o > 0 ? Math.min(100, g / o * 100) : (g > 0 ? 100 : 0); return `<div class="barra"><i class="${g > o + 0.004 ? 'passou' : p >= 85 ? 'alto' : ''}" style="width:${p.toFixed(1)}%"></i></div>`; };
+  const linha = (rot, g, o, falta) => `<div class="ofv"><div class="ofv-t"><b>${rot}</b><span>${esc(brl.format(zero(g)))} de ${esc(brl.format(zero(o)))}</span></div>${barra(g, o)}` +
+    `<small>${g > o + 0.004 ? 'passou ' + esc(brl.format(g - o)) : esc(falta(o - g))}</small></div>`;
+  const passado = state.mes < hoje().slice(0, 7);
+  let h = `<div class="ores">` +
+    linha('Fixos', FV.fG, FV.fO, r => r < 0.005 ? 'tudo lançado' : passado ? brl.format(r) + ' do previsto não foi lançado' : 'faltam ' + brl.format(r) + ' pra lançar') +
+    linha('Variáveis', FV.vG, FV.vO, r => (passado ? 'sobraram ' : 'sobram ') + brl.format(r)) + `</div>`;
+  // comparação: no mês atual, até o mesmo dia; nos outros, o mês inteiro
+  const ant = somaMes(state.mes, -1), nAnt = MESES[Number(ant.slice(5)) - 1], nEste = MESES[Number(state.mes.slice(5)) - 1];
+  const atual = state.mes === hoje().slice(0, 7), dia = hoje().slice(8);
+  const agora = totalVisao(atual ? calcGastos(state.mes, hoje()) : calcGastos(state.mes), V);
+  const antes = totalVisao(atual ? calcGastos(ant, ant + '-' + dia) : calcGastos(ant), V);
+  const inteiro = atual ? totalVisao(calcGastos(ant), V).t : antes.t;
+  h += `<div class="ocomp"><p class="ocomp-t">Comparado a ${nAnt}</p>`;
+  if (inteiro < 0.005) h += `<p>Nada lançado em ${nAnt}.</p>`;
+  else {
+    const dif = agora.t - antes.t, pct = antes.t > 0.005 ? Math.round(dif / antes.t * 100) : null;
+    const tag = pct === null ? '' : ` <span class="${dif > 0.004 ? 'sobe' : dif < -0.004 ? 'desce' : ''}">${pct > 0 ? '+' : pct < 0 ? '−' : ''}${Math.abs(pct)}%</span>`;
+    h += atual
+      ? `<p>Até o dia ${Number(dia)}: <b>${esc(brl.format(zero(agora.t)))}</b> agora e ${esc(brl.format(zero(antes.t)))} em ${nAnt}${tag}.</p><p>${nAnt.charAt(0).toUpperCase() + nAnt.slice(1)} fechou em ${esc(brl.format(zero(inteiro)))}.</p>`
+      : `<p>${nEste.charAt(0).toUpperCase() + nEste.slice(1)}: <b>${esc(brl.format(zero(agora.t)))}</b> · ${nAnt}: ${esc(brl.format(zero(antes.t)))}${tag}.</p>`;
+    const difs = [];
+    for (const c of new Set([...agora.m.keys(), ...antes.m.keys()])) { const d = (agora.m.get(c) || 0) - (antes.m.get(c) || 0); if (Math.abs(d) >= 10) difs.push([c, d]); }
+    const sobe = difs.filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, 3), desce = difs.filter(x => x[1] < 0).sort((a, b) => a[1] - b[1]).slice(0, 2);
+    const fmt = l => l.map(([c, d]) => `${esc(c)} <span class="${d > 0 ? 'sobe' : 'desce'}">${d > 0 ? '+' : '−'}${esc(brl.format(Math.abs(d)))}</span>`).join(' · ');
+    if (sobe.length) h += `<p class="ocat">Gastou mais: ${fmt(sobe)}</p>`;
+    if (desce.length) h += `<p class="ocat">Gastou menos: ${fmt(desce)}</p>`;
+  }
+  return h + `</div>`;
 }
 $('ovisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.ovisao = b.dataset.v; orcSel = null; orcSelDel = false; renderOrcamento(true); });
 const oed = { g: null, cat: null, esc: 'mes', btn: null };
