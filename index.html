@@ -156,6 +156,9 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .fcancel[hidden]{display:none}
 .fcancel svg{width:11px;height:11px;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;fill:none}
 .passo:not(.ativo) .pbody{display:none}
+@keyframes passoEntra{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.passo.entra .pbody{animation:passoEntra .26s cubic-bezier(.2,.7,.2,1)}
+@media (prefers-reduced-motion:reduce){.passo.entra .pbody{animation:none}}
 .vrow{display:flex;align-items:center;gap:10px}
 .passo .money{margin-top:0;flex:1;min-width:0}
 .passo .money input,.passo .money .vin{font-size:34px}
@@ -657,7 +660,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=46"></script>
+<script type="module" src="./app.js?v=47"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}

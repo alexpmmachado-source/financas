@@ -199,16 +199,31 @@ function avisoResgate(f) {
   for (const c of caixasDoLanc(f)) { const t = textoAvisoCx(c.dono, c.nome, v * c.w, state.edit); if (t) return t; }
   return '';
 }
-function mostraPasso() {
+/* Ao avançar, o passo novo entra no lugar do anterior: a tela só desce, sempre o mesmo tanto (a altura do resumo
+   do passo que terminou). Se o passo novo não cabe, sobe mais um pouco para mostrar tudo, nunca volta para cima. */
+const LEITURA = 12, calmo = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+function mostraPasso(yAntes) {
   requestAnimationFrame(() => {
     const el = $('p-' + state.form.passo); if (!el || $('v-lancar').hidden) return;
+    if (yAntes != null) {
+      el.classList.remove('entra'); void el.offsetWidth; el.classList.add('entra');
+      const r = el.getBoundingClientRect(), tecla = document.body.classList.contains('com-teclado') ? $('teclado').offsetHeight : 0;
+      const vh = (window.visualViewport ? visualViewport.height : innerHeight) - tecla;
+      if (yAntes < LEITURA) { window.scrollTo({ top: Math.max(0, scrollY + r.top - LEITURA), behavior: 'auto' }); return; }   // estava rolado dentro do passo: troca no lugar, sem subir a tela
+      const alvo = Math.max(LEITURA, Math.min(yAntes, vh - r.height - 8)), d = r.top - alvo;
+      if (Math.abs(d) > 2) window.scrollTo({ top: Math.max(0, scrollY + d), behavior: d > 0 && !calmo() ? 'smooth' : 'auto' });
+      return;
+    }
     const r = el.getBoundingClientRect(), topo = $('formcard').getBoundingClientRect().top;
     if (topo >= 0 && r.bottom <= innerHeight - 8) return;
     const alvo = r.bottom - topo + 24 <= innerHeight ? topo - 12 : r.top - 12;
     if (Math.abs(alvo) > 4) window.scrollTo({ top: Math.max(0, scrollY + alvo), behavior: 'smooth' });
   });
 }
-function avanca() { const f = state.form; f.passo = proxPasso(f); renderForm(); mostraPasso(); }
+function avanca() {
+  const f = state.form, ant = $('p-' + f.passo), y = ant ? ant.getBoundingClientRect().top : null;
+  f.passo = proxPasso(f); renderForm(); mostraPasso(y);
+}
 function erroValor(t) { $('verr').textContent = t; $('verr').hidden = !t; }
 /* Cancelar: aparece no topo do formulário assim que há algo preenchido (ou numa edição) */
 function atualizaCancelar() {
