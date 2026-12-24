@@ -56,7 +56,7 @@ h1,h2{margin:0;line-height:1.1}
   <div class="in">
     <div class="bar"><span class="brand">Finanças do casal</span><span class="tools"><button class="me" id="me" type="button">Conta</button></span></div>
     <div class="month"><button id="prev" type="button" aria-label="Mês anterior">‹</button><h1 id="mes">&nbsp;</h1><button id="next" type="button" aria-label="Próximo mês">›</button></div>
-    <p class="total"><span class="slbl">Saldo livre</span><span class="stog" id="stog" role="group" aria-label="Saldo de quem"></span><b id="tot">R$ 0,00</b></p>
+    <p class="total"><span class="slbl">Saldo livre: </span><b id="tot">R$ 0,00</b></p>
     <div class="sum" id="sum"><div><span>Em conta</span><b>0,00</b></div><div><span>Faturas</span><b>0,00</b></div><div><span>Nas caixinhas</span><b>0,00</b></div></div>
     <p class="status" id="status">Carregando lançamentos…</p>
     <nav class="tabs" aria-label="Seções"><a href="#lancar" id="t-lancar" aria-current="page">Lançar</a><a href="#cartoes" id="t-cartoes">Cartões</a><a href="#orcamento" id="t-orcamento">Orçamento</a><a href="#caixinhas" id="t-caixinhas">Caixinhas</a></nav>
@@ -716,7 +716,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=78"></script>
+<script type="module" src="./app.js?v=79"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}

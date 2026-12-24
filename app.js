@@ -256,15 +256,13 @@ function cancelarLanc() {
 function doMes() { return [...rows.values()].filter(r => r.mes === state.mes); }
 function renderTopo() {
   $('mes').textContent = nomeMes(state.mes);
-  // saldo de quem está selecionado (antes ficava na aba Saldo): em conta, faturas a pagar, saldo livre e caixinhas
-  const P = saldoVisao || (me === 'Mari' ? 'Mari' : 'Alex'), sd = calcSaldo(P, state.mes);
-  $('stog').innerHTML = segHTML(['Alex', 'Mari'], P);
+  // saldo de quem está usando o app (antes ficava na aba Saldo): em conta, faturas a pagar, saldo livre e caixinhas
+  const P = me === 'Mari' ? 'Mari' : 'Alex', sd = calcSaldo(P, state.mes);
   $('tot').textContent = brl.format(sd.livre); $('tot').className = sd.livre < -0.004 ? 'neg' : '';
   const box = (rot, v, neg) => `<div><span>${rot}</span><b class="${neg && v < -0.004 ? 'neg' : ''}">${esc(num2.format(v))}</b></div>`;
   $('sum').innerHTML = box('Em conta', sd.conta, true) + box('Faturas', sd.faturas) + box('Nas caixinhas', sd.caixinhas);
   $('me').textContent = me ? 'Você: ' + me : 'Conta';
 }
-$('stog').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; saldoVisao = b.dataset.v; renderTopo(); });
 /* Busca: sem diferença de maiúsculas e acentos; cada palavra precisa aparecer em algum lugar do lançamento
    (categoria, anotação, pagamento, quem, lista, valor, data ou nome do mês). */
 const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
