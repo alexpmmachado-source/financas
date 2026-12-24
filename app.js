@@ -71,7 +71,8 @@ let RENDE = {};   // rendimento automático: 'dono|caixinha' → [{ de: 'AAAA-MM
 const rend = { servidor: false, movOk: false, cdi: null, buscando: null, timer: 0, ed: null, forcou: 0, escritas: [] };
 let unsubs = [];
 const rows = new Map();
-const state = { mes: hoje().slice(0, 7), filtro: 'Todos', edit: null, form: null, ovisao: null, sel: null, selDel: false, busca: '', bescopo: 'mes' };
+const filtVazio = () => ({ categoria: null, quem: null, pagamento: null, vmin: '', vmax: '', de: '', ate: '' });
+const state = { mes: hoje().slice(0, 7), filtro: 'Todos', edit: null, form: null, ovisao: null, sel: null, selDel: false, busca: '', bescopo: 'mes', filt: filtVazio(), fAberto: null };
 function novoForm(aba) {
   aba = LISTAS[aba] ? aba : (me && LISTAS[me] ? me : 'Casal');
   return { aba, valor: '', cat: '', pag: '', quem: '', data: hoje(), nota: '', parcelas: 1, passo: 'valor', ok: { valor: false, cat: false, pag: false, quem: false } };
@@ -242,22 +243,120 @@ function textoBusca(r) {
     num2.format(v), v.toFixed(2), v.toFixed(2).replace('.', ','), String(v).replace('.', ','),
     dd.slice(8) + '/' + dd.slice(5, 7) + '/' + dd.slice(0, 4), m ? MESES[m - 1] : '', r.parcelas > 1 ? 'parcelado parcela ' + r.parcela + '/' + r.parcelas : ''].join(' | '));
 }
+/* ---------- filtros da tabela de lançamentos (computador) ---------- */
+const FKEY = { categoria: r => r.categoria || r.pagamento || '—', quem: r => r.quem || '—', pagamento: r => r.pagamento || '—' };
+const FNOME = { de: 'Data', categoria: 'Categoria', quem: 'Quem', pagamento: 'Pagamento', valor: 'Valor' };
+let baseFiltro = [], fTimer = 0;
+function filtrosAtivos() { const F = state.filt; return !!(F.categoria || F.quem || F.pagamento || F.vmin || F.vmax || F.de || F.ate); }
+function aplicaFiltros(list, exceto) {
+  const F = state.filt;
+  for (const c of ['categoria', 'quem', 'pagamento']) if (c !== exceto && F[c]) { const s = new Set(F[c]); list = list.filter(r => s.has(FKEY[c](r))); }
+  if (exceto !== 'valor') {
+    const a = F.vmin ? num(F.vmin) : NaN, b = F.vmax ? num(F.vmax) : NaN;
+    if (a >= 0) list = list.filter(r => (Number(r.valor) || 0) >= a - 1e-9);
+    if (b >= 0) list = list.filter(r => (Number(r.valor) || 0) <= b + 1e-9);
+  }
+  if (exceto !== 'de') { if (F.de) list = list.filter(r => r.data >= F.de); if (F.ate) list = list.filter(r => r.data <= F.ate); }
+  return list;
+}
+function resumoFiltro(c) {
+  const F = state.filt, d = x => x.slice(8, 10) + '/' + x.slice(5, 7);
+  if (c === 'de') return F.de && F.ate ? d(F.de) + ' a ' + d(F.ate) : F.de ? 'desde ' + d(F.de) : F.ate ? 'até ' + d(F.ate) : '';
+  if (c === 'valor') { const a = F.vmin ? brl.format(num(F.vmin)) : '', b = F.vmax ? brl.format(num(F.vmax)) : ''; return a && b ? a + ' a ' + b : a ? 'a partir de ' + a : b ? 'até ' + b : ''; }
+  const v = F[c]; return !v ? '' : v.length === 1 ? v[0] : v.length + ' itens';
+}
+function renderFiltros() {
+  const ativo = filtrosAtivos(), el = $('filtros');
+  el.classList.toggle('tem', ativo);
+  el.innerHTML = ['de', 'categoria', 'quem', 'pagamento', 'valor'].map(c => {
+    const r = resumoFiltro(c), ab = state.fAberto === c;
+    return `<button type="button" class="fbt${r ? ' on' : ''}${ab ? ' aberto' : ''}" data-f="${c}" aria-expanded="${ab}">${FNOME[c]}${r ? ': <b>' + esc(r) + '</b>' : ''}<i aria-hidden="true">▾</i></button>`;
+  }).join('') + (ativo ? `<button type="button" class="flimpa" data-f="limpar">Limpar filtros</button>` : '');
+  if (state.fAberto) posicionaFiltro();   // o que está em cima pode ter mudado de altura (ex.: "Todos os meses" aparece)
+}
+function posicionaFiltro() {
+  const pop = $('fpop'), bt = $('filtros').querySelector(`[data-f="${state.fAberto}"]`);
+  if (pop.hidden || !bt) return;
+  const card = pop.offsetParent || document.body;
+  pop.style.left = Math.max(8, Math.min(bt.offsetLeft, card.clientWidth - pop.offsetWidth - 8)) + 'px';
+  pop.style.top = (bt.offsetTop + bt.offsetHeight + 6) + 'px';
+}
+function opcoesFiltro(c) {   // valores da coluna, já com os outros filtros aplicados (como no Excel)
+  const cont = new Map();
+  for (const r of aplicaFiltros(baseFiltro, c)) { const k = FKEY[c](r); cont.set(k, (cont.get(k) || 0) + 1); }
+  for (const v of state.filt[c] || []) if (!cont.has(v)) cont.set(v, 0);
+  return [...cont].sort((a, b) => COL.compare(a[0], b[0]));
+}
+function conteudoFiltro(c) {
+  const F = state.filt, rod = `<div class="fprod"><button type="button" data-fp="limpar">Limpar</button><button type="button" class="primary" data-fp="ok">OK</button></div>`;
+  if (c === 'de') return `<p class="fptit">Data</p><div class="fpval"><label>De<input type="date" id="fde" value="${esc(F.de)}"></label><label>Até<input type="date" id="fate" value="${esc(F.ate)}"></label></div>` + rod;
+  if (c === 'valor') return `<p class="fptit">Valor</p><div class="fpval"><label>De<input id="fvmin" inputmode="decimal" autocomplete="off" placeholder="R$ 0,00" value="${esc(F.vmin)}"></label><label>Até<input id="fvmax" inputmode="decimal" autocomplete="off" placeholder="sem limite" value="${esc(F.vmax)}"></label></div>` + rod;
+  const ops = opcoesFiltro(c), sel = F[c] ? new Set(F[c]) : null;
+  return `<p class="fptit">${FNOME[c]}</p>` + (ops.length > 8 ? `<input type="search" class="fpbusca" id="fpbusca" placeholder="Procurar" autocomplete="off">` : '') +
+    `<div class="fpacoes"><button type="button" data-fp="todos">Marcar todos</button><button type="button" data-fp="nenhum">Desmarcar todos</button></div>` +
+    `<div class="fplista">${ops.map(([v, n]) => `<label><input type="checkbox" value="${esc(v)}"${!sel || sel.has(v) ? ' checked' : ''}><span>${esc(v)}</span><small>${n}</small></label>`).join('') || '<p class="nota">Nada para filtrar.</p>'}</div>` + rod;
+}
+function abreFiltro(c) {
+  if (state.fAberto === c) { fechaFiltro(); return; }
+  const pop = $('fpop');
+  pop.innerHTML = conteudoFiltro(c); pop.dataset.f = c; pop.hidden = false;
+  state.fAberto = c; renderFiltros();
+  const f = pop.querySelector('#fpbusca, #fde, #fvmin'); if (f) f.focus();
+}
+function fechaFiltro() { if (!state.fAberto) return; state.fAberto = null; $('fpop').hidden = true; renderFiltros(); }
+function marcaFiltro() {
+  const c = $('fpop').dataset.f, caixas = [...$('fpop').querySelectorAll('.fplista input[type=checkbox]')], marcados = caixas.filter(x => x.checked).map(x => x.value);
+  state.filt[c] = marcados.length === caixas.length ? null : marcados;
+  state.sel = null; state.selDel = false; renderLista();
+}
+$('filtros').addEventListener('click', e => {
+  const b = e.target.closest('[data-f]'); if (!b) return;
+  if (b.dataset.f === 'limpar') { state.filt = filtVazio(); state.sel = null; fechaFiltro(); renderLista(); return; }
+  abreFiltro(b.dataset.f);
+});
+$('fpop').addEventListener('change', e => {
+  const t = e.target;
+  if (t.type === 'checkbox') marcaFiltro();
+  else if (t.id === 'fde' || t.id === 'fate') { state.filt[t.id === 'fde' ? 'de' : 'ate'] = t.value; state.sel = null; renderLista(); }
+});
+$('fpop').addEventListener('input', e => {
+  const t = e.target;
+  if (t.id === 'fvmin' || t.id === 'fvmax') { state.filt[t.id === 'fvmin' ? 'vmin' : 'vmax'] = t.value.trim(); clearTimeout(fTimer); fTimer = setTimeout(() => { state.sel = null; renderLista(); }, 200); }
+  else if (t.id === 'fpbusca') { const q = semAcento(t.value.trim()); for (const l of $('fpop').querySelectorAll('.fplista label')) l.hidden = !!q && !semAcento(l.textContent).includes(q); }
+});
+$('fpop').addEventListener('keydown', e => { if (e.key === 'Enter' && e.target.tagName === 'INPUT' && e.target.type !== 'checkbox') { e.preventDefault(); fechaFiltro(); } });
+$('fpop').addEventListener('click', e => {
+  const b = e.target.closest('[data-fp]'); if (!b) return;
+  const c = $('fpop').dataset.f, a = b.dataset.fp;
+  if (a === 'ok') { fechaFiltro(); return; }
+  if (a === 'limpar') {
+    if (c === 'de') state.filt.de = state.filt.ate = ''; else if (c === 'valor') state.filt.vmin = state.filt.vmax = ''; else state.filt[c] = null;
+    state.sel = null; fechaFiltro(); renderLista(); return;
+  }
+  if (a === 'todos' || a === 'nenhum') { for (const x of $('fpop').querySelectorAll('.fplista label:not([hidden]) input')) x.checked = a === 'todos'; marcaFiltro(); }
+});
+document.addEventListener('click', e => {   // o caminho do clique é guardado na hora, mesmo que o botão tenha sido redesenhado
+  if (state.fAberto && !e.composedPath().some(el => el.id === 'fpop' || el.id === 'filtros')) fechaFiltro();
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.fAberto) fechaFiltro(); });
+
 function renderLista() {
   $('filtro').innerHTML = segHTML(['Todos', ...ABAS], state.filtro);
-  const termos = semAcento(state.busca).replace(/r\$/g, ' ').split(/\s+/).filter(Boolean), buscando = termos.length > 0;
-  $('blimpa').hidden = !state.busca; $('bescopo').hidden = !buscando;
-  $('ltitle').textContent = buscando && state.bescopo === 'tudo' ? 'Todos os lançamentos' : 'Lançamentos do mês';
-  if (buscando) $('bescopo').innerHTML = segHTML(['Este mês', 'Todos os meses'], state.bescopo === 'tudo' ? 'Todos os meses' : 'Este mês');
-  let list = buscando && state.bescopo === 'tudo' ? [...rows.values()] : doMes();
+  const termos = semAcento(state.busca).replace(/r\$/g, ' ').split(/\s+/).filter(Boolean), buscando = termos.length > 0, amplo = buscando || filtrosAtivos();
+  $('blimpa').hidden = !state.busca; $('bescopo').hidden = !amplo;
+  $('ltitle').textContent = amplo && state.bescopo === 'tudo' ? 'Todos os lançamentos' : 'Lançamentos do mês';
+  if (amplo) $('bescopo').innerHTML = segHTML(['Este mês', 'Todos os meses'], state.bescopo === 'tudo' ? 'Todos os meses' : 'Este mês');
+  let list = amplo && state.bescopo === 'tudo' ? [...rows.values()] : doMes();
   if (state.filtro !== 'Todos') list = list.filter(r => r.aba === state.filtro);
   if (buscando) list = list.filter(r => { const t = textoBusca(r); return termos.every(x => t.includes(x)); });
+  baseFiltro = list; list = aplicaFiltros(list);
   const o = state.ordem || { c: 'data', d: -1 };
   const CHAVE = { categoria: r => r.categoria || r.pagamento, nota: r => r.nota || '', aba: r => r.aba || '', quem: r => r.quem || '', pagamento: r => r.pagamento || '' }[o.c];
   list.sort(o.c === 'valor' ? (a, b) => o.d * ((Number(a.valor) || 0) - (Number(b.valor) || 0)) || cmp(b.data, a.data)
     : CHAVE ? (a, b) => o.d * COL.compare(CHAVE(a), CHAVE(b)) || cmp(b.data, a.data)
     : (a, b) => o.d * (cmp(a.data, b.data) || (a.criado || 0) - (b.criado || 0)));
   const gastosTela = list.filter(ehGasto).reduce((s, r) => s + (Number(r.valor) || 0), 0);
-  if (buscando) {
+  if (amplo) {
     const gastos = list.filter(ehGasto).reduce((s, r) => s + (Number(r.valor) || 0), 0);
     $('cnt').textContent = list.length ? list.length + (list.length === 1 ? ' resultado' : ' resultados') + (gastos ? ' · ' + brl.format(gastos) + ' em gastos' : '') : '';
     $('vazio').textContent = state.bescopo === 'tudo' ? 'Nada encontrado.' : 'Nada encontrado neste mês. Tente em "Todos os meses".';
@@ -269,7 +368,8 @@ function renderLista() {
   const LIM = 200, total = list.length;
   if (total > LIM) list = list.slice(0, LIM);
   const COLS = [['data', 'Data'], ['categoria', 'Categoria'], ['nota', 'Anotação'], ['aba', 'Lista'], ['quem', 'Quem'], ['pagamento', 'Pagamento'], ['valor', 'Valor']];
-  const cab = list.length ? `<li class="lhead">${COLS.map(([c, t]) => `<button type="button" data-ord="${c}" class="${o.c === c ? 'on' : ''}">${t}${o.c === c ? (o.d < 0 ? ' ↓' : ' ↑') : ''}</button>`).join('')}</li>` : '';
+  const FF = state.filt, filtCol = { data: !!(FF.de || FF.ate), categoria: !!FF.categoria, quem: !!FF.quem, pagamento: !!FF.pagamento, valor: !!(FF.vmin || FF.vmax) };
+  const cab = list.length ? `<li class="lhead">${COLS.map(([c, t]) => `<button type="button" data-ord="${c}" class="${o.c === c ? 'on' : ''}${filtCol[c] ? ' filt' : ''}">${t}${o.c === c ? (o.d < 0 ? ' ↓' : ' ↑') : ''}</button>`).join('')}</li>` : '';
   $('lista').innerHTML = cab + list.map(r => {
     const d = new Date(Number(r.data.slice(0, 4)), Number(r.data.slice(5, 7)) - 1, Number(r.data.slice(8, 10)));
     const outroMes = r.mes !== state.mes, embaixo = outroMes ? MESES[d.getMonth()].slice(0, 3) + '/' + String(d.getFullYear()).slice(2) : SEM[d.getDay()];
@@ -284,7 +384,8 @@ function renderLista() {
       `<span class="val"><b class="${mais ? 'mais' : ''}">${mais ? '+ ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b>` +
       `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span></button>` +
       (aberto ? acoesLanc(r) : '') + `</li>`;
-  }).join('') + (total > LIM ? `<li class="lmais">Mostrando ${LIM} de ${total}. Escreva mais para refinar a busca.</li>` : '');
+  }).join('') + (total > LIM ? `<li class="lmais">Mostrando ${LIM} de ${total}. Use a busca ou os filtros para ver menos.</li>` : '');
+  renderFiltros();   // por último: o painel aberto se posiciona com a tela já montada
 }
 function acoesLanc(r) {
   const irmas = r.grupo ? [...rows.values()].filter(x => x.grupo === r.grupo).length : 0, id = esc(r.id);

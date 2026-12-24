@@ -262,6 +262,8 @@ button.pbtn:disabled{cursor:default;opacity:1}
     </div>
     <div class="seg bescopo" id="bescopo" role="group" aria-label="Buscar em" hidden></div>
     <div class="seg" id="filtro" role="group" aria-label="Mostrar"></div>
+    <div class="filtros" id="filtros" role="group" aria-label="Filtros"></div>
+    <div class="fpop" id="fpop" role="dialog" aria-label="Filtro" hidden></div>
     <ul class="list" id="lista"></ul>
     <p class="vazio" id="vazio" hidden>Nenhum lançamento neste mês.</p>
   </section>
@@ -655,15 +657,45 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=43"></script>
+<script type="module" src="./app.js?v=44"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
+#v-lancar>section:nth-of-type(2){position:relative}
+.filtros{display:none;flex-wrap:wrap;align-items:center;gap:8px;margin-top:12px}
+.filtros.tem{display:flex}
+.fbt{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:999px;min-height:36px;padding:0 12px;font-size:14px;font-weight:600;display:inline-flex;align-items:center;gap:6px;cursor:pointer;max-width:100%}
+.fbt i{font-style:normal;font-size:11px;color:var(--mut)}
+.fbt b{font-weight:700;max-width:220px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fbt.on,.fbt.aberto{border-color:light-dark(var(--navy),#8fb0ff)}
+.fbt.on{background:var(--soft)}
+.flimpa{border:0;background:none;color:light-dark(var(--navy),#8fb0ff);font-weight:700;font-size:14px;text-decoration:underline;cursor:pointer;padding:0 6px;min-height:36px}
+.fpop{position:absolute;z-index:20;width:300px;max-width:calc(100% - 16px);background:var(--card);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,10,40,.18);padding:14px}
+.fpop[hidden]{display:none}
+.fptit{margin:0 0 8px;font-weight:700;font-size:15px}
+.fpbusca{width:100%;border:1.5px solid var(--line);border-radius:10px;min-height:36px;padding:0 10px;font-size:14px;background:var(--card);color:var(--ink);margin-bottom:8px}
+.fpacoes{display:flex;gap:14px;margin-bottom:6px}
+.fpacoes button{border:0;background:none;padding:2px 0;font-size:13px;font-weight:700;color:light-dark(var(--navy),#8fb0ff);cursor:pointer}
+.fplista{max-height:280px;overflow:auto;margin:0 -4px}
+.fplista label{display:flex;align-items:center;gap:8px;padding:6px 4px;border-radius:8px;font-size:14px;cursor:pointer}
+.fplista label[hidden]{display:none}
+.fplista span{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.fplista small{color:var(--mut);font-size:12px}
+.fplista input{width:16px;height:16px;margin:0;accent-color:var(--navy)}
+.fpval{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.fpval label{display:grid;gap:4px;font-size:13px;font-weight:700;color:var(--mut)}
+.fpval input{width:100%;border:1.5px solid var(--line);border-radius:10px;min-height:38px;padding:0 10px;font-size:14px;background:var(--card);color:var(--ink)}
+.fprod{display:flex;justify-content:space-between;gap:10px;margin-top:12px}
+.fprod button{border:1.5px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;min-height:36px;padding:0 14px;font-size:14px;font-weight:700;cursor:pointer}
+.fprod .primary{background:var(--navy);border-color:var(--navy);color:#fff}
+.lhead button.filt::after{content:'';display:inline-block;width:6px;height:6px;margin-left:5px;border-radius:50%;background:light-dark(var(--navy),#8fb0ff);vertical-align:middle}
 @media (hover:hover) and (pointer:fine){
-  .list .lrow:hover,.orc .orow:hover,.cxrow:hover{background:var(--soft)}
+  .list .lrow:hover,.orc .orow:hover,.cxrow:hover,.fplista label:hover{background:var(--soft)}
+  .fbt:hover{border-color:light-dark(var(--navy),#8fb0ff)}
   .lhead button:hover{color:var(--ink)}
 }
 @media (min-width:960px){
+  .filtros{display:flex}
   .in,.wrap{max-width:1320px}
   .top{padding:14px 28px 16px}
   .in{display:grid;grid-template-columns:auto auto minmax(0,1fr);grid-template-areas:"bar bar bar" "month total sum" "status status status" "tabs tabs tabs";column-gap:28px;align-items:center}
