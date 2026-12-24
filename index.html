@@ -716,7 +716,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=81"></script>
+<script type="module" src="./app.js?v=82"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -925,6 +925,25 @@ body.arrastando{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .oauto{display:flex;gap:10px;align-items:center;margin-top:6px;padding:10px 12px;border-radius:12px;background:var(--soft);font-size:14.5px;font-weight:700;color:var(--ink)}
 .oauto[hidden]{display:none}
 .oauto input{width:22px;height:22px;margin:0;flex:none;accent-color:var(--navy)}
+</style>
+<style>
+/* Filtros no celular (v82): fileira de botões que rola para o lado; o filtro abre como painel de baixo */
+@media (max-width:959px){
+  .filtros{display:flex;flex-wrap:nowrap;overflow-x:auto;margin:12px -18px 0;padding:0 18px 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+  .filtros::-webkit-scrollbar{display:none}
+  .fbt,.flimpa{flex:none}
+  .fpop{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-width:none;max-height:78vh;overflow:auto;z-index:46;border-radius:20px 20px 0 0;border-bottom:0;padding:18px 18px calc(18px + env(safe-area-inset-bottom,0px));box-shadow:0 -12px 40px rgba(0,0,0,.45);animation:sobe .22s ease-out}
+  .fpop .fptit{font-size:17px}
+  .fplista{max-height:none}
+  .fplista label{padding:10px 4px;font-size:16px}
+  .fplista input{width:20px;height:20px}
+  .fpbusca,.fpval input{min-height:44px;font-size:16px}
+  .fpacoes button{font-size:15px;padding:6px 0}
+  .fprod button{min-height:46px;font-size:16px;flex:1}
+  body.com-filtro::after{content:'';position:fixed;inset:0;z-index:45;background:rgba(0,10,40,.5)}
+}
+@keyframes sobe{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
+@media (prefers-reduced-motion:reduce){.fpop{animation:none}}
 </style>
 </body>
 </html>

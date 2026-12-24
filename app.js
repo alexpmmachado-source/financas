@@ -308,6 +308,7 @@ function renderFiltros() {
 function posicionaFiltro() {
   const pop = $('fpop'), bt = $('filtros').querySelector(`[data-f="${state.fAberto}"]`);
   if (pop.hidden || !bt) return;
+  if (matchMedia('(max-width: 959px)').matches) { pop.style.left = pop.style.top = ''; return; }   // celular: abre como painel de baixo (CSS)
   const card = pop.offsetParent || document.body;
   pop.style.left = Math.max(8, Math.min(bt.offsetLeft, card.clientWidth - pop.offsetWidth - 8)) + 'px';
   pop.style.top = (bt.offsetTop + bt.offsetHeight + 6) + 'px';
@@ -331,10 +332,10 @@ function abreFiltro(c) {
   if (state.fAberto === c) { fechaFiltro(); return; }
   const pop = $('fpop');
   pop.innerHTML = conteudoFiltro(c); pop.dataset.f = c; pop.hidden = false;
-  state.fAberto = c; renderFiltros();
-  const f = pop.querySelector('#fpbusca, #fde, #fvmin'); if (f) f.focus();
+  state.fAberto = c; renderFiltros(); document.body.classList.add('com-filtro');
+  const f = pop.querySelector('#fpbusca, #fde, #fvmin'); if (f && !TOQUE) f.focus();   // no celular não abre o teclado sozinho
 }
-function fechaFiltro() { if (!state.fAberto) return; state.fAberto = null; $('fpop').hidden = true; renderFiltros(); }
+function fechaFiltro() { if (!state.fAberto) return; state.fAberto = null; $('fpop').hidden = true; document.body.classList.remove('com-filtro'); renderFiltros(); }
 function marcaFiltro() {
   const c = $('fpop').dataset.f, caixas = [...$('fpop').querySelectorAll('.fplista input[type=checkbox]')], marcados = caixas.filter(x => x.checked).map(x => x.value);
   state.filt[c] = marcados.length === caixas.length ? null : marcados;
