@@ -1377,7 +1377,10 @@ function taxaEm(lista, d) { let p = 0; for (const e of lista) { if (e.de <= d) p
 function cdiAnual() { const c = rend.cdi, t = c && c.ultimo ? c.dias[c.ultimo] : null; return t == null ? null : (Math.pow(1 + t / 100, 252) - 1) * 100; }
 function buscaCDI(de, forcar) {
   const c = rend.cdi;
-  if (!forcar && c && c.de <= de && Date.now() - c.buscado < 3 * 3600e3) return Promise.resolve(c);
+  // o Banco Central publica o CDI de um dia útil só na manhã seguinte: enquanto falta o último dia útil, tenta de novo a cada 30 min
+  let util = somaDias(hoje(), -1); while ([0, 6].includes(new Date(util + 'T12:00:00Z').getUTCDay())) util = somaDias(util, -1);
+  const ttl = c && c.ultimo < util ? 30 * 60e3 : 3 * 3600e3;
+  if (!forcar && c && c.de <= de && Date.now() - c.buscado < ttl) return Promise.resolve(c);
   if (rend.buscando) return rend.buscando;
   if (!navigator.onLine) return Promise.resolve(c);
   const ini = c && c.de < de ? c.de : de, br = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4);
@@ -1500,7 +1503,7 @@ function linhaRend(V, nome) {
   let txt, sub = '', bt = 'Mudar';
   if (p > 0) {
     const m = movs.get(idRend(V, nome, d0.slice(0, 7)));
-    txt = 'Rende ' + fmtPct(p) + '% do CDI' + (m ? ' · este mês + ' + brl.format(Number(m.valor) || 0) : '');
+    txt = 'Rende ' + fmtPct(p) + '% do CDI' + (m ? ' · este mês + ' + brl.format(Number(m.valor) || 0) + ' até ' + dm(m.data) : '');
     const l = liquidoCx(V, nome);
     if (l && l.bruto > 0.004) sub = 'Se resgatar hoje: ' + brl.format(l.liq) + ' (IR ' + brl.format(l.ir) + (l.iof >= 0.01 ? ' + IOF ' + brl.format(l.iof) : '') + ')';
   } else if (prox && prox.pct > 0) txt = 'Vai render ' + fmtPct(prox.pct) + '% do CDI a partir de ' + dm(prox.de);
