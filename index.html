@@ -18,6 +18,7 @@
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0}
+html{overflow-y:scroll;scrollbar-gutter:stable}
 body{background:var(--bg);color:var(--ink);font:16px/1.45 Arial,Helvetica,sans-serif;overflow-x:clip}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer}
@@ -314,7 +315,7 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .onome input{border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:46px;padding:0 12px;font-size:17px;font-weight:400;color:var(--ink);width:100%}
 .orc .mes{font-size:12px;background:light-dark(#fff3cd,#4a3b00);color:light-dark(#6b4e00,#ffe08a);border-radius:99px;padding:1px 7px;margin-left:6px;font-weight:700}
 .ed{position:fixed;inset:0;z-index:12;background:rgba(0,10,40,.55);display:flex;flex-direction:column;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) 12px 50vh;overflow:auto;overscroll-behavior:contain}
-html:has(#oed:not([hidden])){overflow:hidden}
+@media (pointer:coarse){html:has(#oed:not([hidden])){overflow:hidden}}
 .ed[hidden]{display:none}
 .ed>div{background:var(--card);border-radius:20px;padding:16px;width:min(460px,100%);display:grid;gap:10px;animation:desce .2s ease-out;flex:none}
 .ed .money input{font-size:30px}
@@ -519,6 +520,6 @@ button:not(:disabled):active,.tabs a:active{transform:scale(.95)}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=22"></script>
+<script type="module" src="./app.js?v=23"></script>
 </body>
 </html>
