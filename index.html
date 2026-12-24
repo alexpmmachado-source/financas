@@ -687,7 +687,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=53"></script>
+<script type="module" src="./app.js?v=54"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -778,6 +778,46 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
   .cxdet{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:start;padding:4px 8px 18px}
   .cxlistas>.lbl:first-child,.cxlistas>.nota:first-child{margin-top:4px}
 }
+</style>
+<style>
+/* Orçamento mais limpo (v54): painel no topo, categorias em 2 linhas, divididas em fixos e variáveis */
+#otit{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#v-orcamento>section:first-child .seg{margin-top:0}
+#v-orcamento>section:first-child>.ohero,#v-orcamento>section:first-child>.barra,#osub,#onota{display:none}
+.painel{display:grid;margin-top:6px}
+.pit{padding:12px 0}
+.pit+.pit{border-top:1px solid var(--line)}
+.pt1{display:flex;justify-content:space-between;align-items:baseline;gap:12px}
+.pt1 span{font-size:15px;font-weight:700}
+.pt1 b{font-size:20px;white-space:nowrap}
+.pit small{display:block;margin-top:2px;font-size:13.5px;color:var(--mut)}
+.pit.neg .pt1 b{color:light-dark(#c62828,#ff7b7b)}
+.pit.ok .pt1 b{color:light-dark(#2e7d32,#7ed67f)}
+.og{padding-top:16px;padding-bottom:8px}
+.ogt{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin:0;font-size:17px;line-height:1.25}
+.osh{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:14px 0 0;padding-bottom:6px;border-bottom:1px solid var(--line)}
+.osh span{font-size:13.5px;color:var(--mut);white-space:nowrap}
+.osh span b{font-size:12px;letter-spacing:.05em;text-transform:uppercase;margin-right:8px}
+.omais{flex:none;border:0;background:var(--soft);color:light-dark(var(--navy),#8fb0ff);border-radius:999px;min-height:32px;padding:0 12px;font-size:13.5px;font-weight:700}
+.ovz{margin:10px 2px 6px;font-size:13.5px;color:var(--mut)}
+.orc .orow{position:relative;overflow:hidden;padding:11px 2px;gap:7px;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+.o1{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:baseline;gap:10px}
+.o1>b{font-size:15.5px;font-weight:700;line-height:1.25}
+.ov{font-size:13px;color:var(--mut);white-space:nowrap}
+.ov b{color:var(--ink);font-weight:700}
+.ov b.neg{color:light-dark(#c62828,#ff7b7b)}
+.barra.fina{height:5px;margin:0}
+.barra.fina i{background:light-dark(#3b5bb5,#6f8fe8)}
+.barra.fina i.alto{background:#f9a825}.barra.fina i.passou{background:#c62828}
+.orc li.vz .o1>b{color:var(--mut);font-weight:400}
+.orc li.vz .ov{font-style:italic}
+.orc .orow.segura::before{content:'';position:absolute;inset:0;background:light-dark(rgba(0,32,96,.10),rgba(143,176,255,.16));transform-origin:left;animation:enche .55s linear forwards;pointer-events:none}
+@keyframes enche{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+.orc li.mudou .orow{animation:mudou 1.4s ease-out}
+/* cor via variável: light-dark() direto dentro de @keyframes derruba a aba no Chrome */
+:root{--flash:light-dark(#dfe7fb,#24315a)}
+@keyframes mudou{0%,30%{background:var(--flash)}100%{background:transparent}}
+@media (prefers-reduced-motion:reduce){.orc .orow.segura::before{animation:none;transform:none}.orc li.mudou .orow{animation:none}}
 </style>
 </body>
 </html>

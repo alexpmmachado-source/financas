@@ -37,6 +37,13 @@ const CLASSE_PADRAO = {
 let CLASSE = CLASSE_PADRAO;
 const ehFixo = (g, c) => { const k = CLASSE[g]; if (!k) return null; const e = (k.excecoes || []).includes(c); return k.base === 'fixo' ? !e : e; };
 let CAIXINHAS = { Casal: [], Alex: [], Mari: [] }, cxLoaded = false;
+// Fixo ou variável sempre com resposta: grupo sem classificação salva segue a regra do Lançar (com caixinha = variável)
+function fixoDe(g, c) {
+  const f = ehFixo(g, c); if (f !== null) return f;
+  const cx = new Set([...(CAIXINHAS.Casal || []), ...(g !== 'casal' ? (CAIXINHAS[g] || []) : [])]);
+  return !cx.has(c);
+}
+const dosNome = k => k === 'casal' ? 'do casal' : k === 'Alex' ? 'do Alex' : 'da Mari';
 const movs = new Map();
 const cx = { visao: null, aberta: null, form: null, del: null, edit: null };
 let saldoVisao = null;
@@ -611,16 +618,16 @@ let orcSel = null, orcSelDel = false;
 function linhaOrc(g, cat, o, gasto) {
   const passou = gasto > o.v + 0.004, pct = o.v > 0 ? Math.min(100, gasto / o.v * 100) : (gasto > 0 ? 100 : 0);
   const cls = passou ? 'passou' : pct >= 85 ? 'alto' : '';
-  const aberto = orcSel === g + '|' + cat;
-  return `<li class="${aberto ? 'sel' : ''}"><button type="button" class="orow" data-g="${esc(g)}" data-cat="${esc(cat)}" aria-expanded="${aberto}">` +
-    `<span class="l1"><b>${esc(cat)}${LAPIS}${o.mes ? '<span class="mes">só este mês</span>' : ''}</b></span>` +
-    `<span class="barra"><i class="${cls}" style="width:${pct.toFixed(1)}%"></i></span>` +
-    `<span class="l2">Gasto <b class="${passou ? 'neg' : ''}">${esc(brl.format(zero(gasto)))}</b> de ${esc(brl.format(o.v))}</span></button>` +
+  const aberto = orcSel === g + '|' + cat, vazio = o.v < 0.005 && gasto < 0.005, mudou = orcFlash === g + '|' + cat;
+  return `<li class="${aberto ? 'sel' : ''}${vazio ? ' vz' : ''}${mudou ? ' mudou' : ''}"><button type="button" class="orow" data-g="${esc(g)}" data-cat="${esc(cat)}" aria-expanded="${aberto}">` +
+    `<span class="o1"><b>${esc(cat)}${o.mes ? '<span class="mes">só este mês</span>' : ''}</b>` +
+    `<span class="ov">${vazio ? 'sem orçamento' : `<b class="${passou ? 'neg' : ''}">${esc(brl.format(zero(gasto)))}</b> de ${esc(brl.format(o.v))}`}</span></span>` +
+    (vazio ? '' : `<span class="barra fina"><i class="${cls}" style="width:${pct.toFixed(1)}%"></i></span>`) + `</button>` +
     (aberto ? `<div class="lacoes"><button type="button" class="led" data-lin="editar" data-g="${esc(g)}" data-c="${esc(cat)}">Editar</button>` +
       (ehBalde(cat) ? '' : `<button type="button" class="lex${orcSelDel ? ' conf' : ''}" data-lin="excluir" data-g="${esc(g)}" data-c="${esc(cat)}">${orcSelDel ? 'Toque de novo para excluir' : 'Excluir'}</button>`) + `</div>` : '') + `</li>`;
 }
 let gid = 0;
-const grupo = (titulo, corpo, orcado) => { const id = 'gt' + (++gid); return `<section class="card" aria-labelledby="${id}"><h3 class="gtit" id="${id}"><span>${esc(titulo)}</span><span class="gval"><small>Orçado</small>${esc(brl.format(orcado))}</span></h3>${corpo}</section>`; };
+const grupo = (titulo, corpo, orcado) => { const id = 'gt' + (++gid); return `<section class="card og" aria-labelledby="${id}"><h3 class="ogt" id="${id}"><span>${esc(titulo)}</span><span>${esc(brl.format(orcado))}</span></h3>${corpo}</section>`; };
 function renderOrcamento(forcar) {
   const V = state.ovisao || me || 'Casal';
   $('otit').textContent = 'Orçamento de ' + nomeMes(state.mes).split(' ')[0].toLowerCase();
@@ -628,20 +635,23 @@ function renderOrcamento(forcar) {
   if (!orcLoaded) { $('otot').textContent = '–'; $('osub').textContent = 'Carregando…'; $('ogrupos').innerHTML = '<section class="card"><p class="vazio">Carregando orçamento…</p></section>'; return; }
   const G = calcGastos(state.mes);
   let tO = 0, tG = 0, html = '';
-  const FV = { fO: 0, fG: 0, vO: 0, vG: 0 };
-  const soma = (g, cat, o, gasto) => { if (ehFixo(g, cat)) { FV.fO += o; FV.fG += gasto; } else { FV.vO += o; FV.vG += gasto; } };
-  const bloco = (titulo, key, lis, orcado) => grupo(titulo,
-    (lis ? `<ul class="orc">${lis}</ul>` : '<p class="nota">Nenhuma categoria ainda.</p>') +
-    `<div class="edfoot"><button type="button" class="mais" data-nova="${esc(key)}" aria-label="Adicionar categoria ${esc(key === 'casal' ? 'do casal' : key === 'Alex' ? 'do Alex' : 'da Mari')}">+</button></div>`, orcado);
+  const LIN = [];
+  const item = (g, cat, o, gasto) => { tO += o.v; tG += gasto; const r = { g, cat, o: o.v, gasto, fixo: fixoDe(g, cat), html: linhaOrc(g, cat, o, gasto) }; LIN.push(r); return r; };
+  const bloco = (titulo, key, its) => {
+    const parte = fx => {
+      const sub = its.filter(r => r.fixo === fx), t = sub.reduce((x, r) => x + r.o, 0), nome = fx ? 'fixa' : 'variável';
+      return `<div class="osec"><div class="osh"><span><b>${fx ? 'Fixos' : 'Variáveis'}</b>${esc(brl.format(t))}</span>` +
+        `<button type="button" class="omais" data-nova="${esc(key)}" data-tipo="${fx ? 'fixo' : 'variavel'}" aria-label="Adicionar categoria ${nome} ${esc(dosNome(key))}">+ Adicionar</button></div>` +
+        (sub.length ? `<ul class="orc">${sub.map(r => r.html).join('')}</ul>` : `<p class="ovz">Nenhuma categoria ${nome}.</p>`) + `</div>`;
+    };
+    return grupo(titulo, parte(true) + parte(false), its.reduce((x, r) => x + r.o, 0));
+  };
   if (V === 'Casal') {
-    const lis = ordem('casal').map(cat => { const o = orcEf('casal', cat), g = G.casal[cat] || 0; tO += o.v; tG += g; soma('casal', cat, o.v, g); return linhaOrc('casal', cat, o, g); }).join('');
-    html = bloco('Despesas do casal', 'casal', lis, tO);
+    html = bloco('Despesas do casal', 'casal', ordem('casal').map(cat => item('casal', cat, orcEf('casal', cat), G.casal[cat] || 0)));
   } else {
-    let tC = 0;
-    const lisC = ordem('casal').map(cat => { const ot = orcEf('casal', cat), o = { v: ot.v * share(V, cat, state.mes), mes: ot.mes }, g = G[V][cat] || 0; tO += o.v; tG += g; tC += o.v; soma('casal', cat, o.v, g); return linhaOrc('casal', cat, o, g); }).join('');
-    let tI = 0;
-    const lisI = ordem(V).map(cat => { const o = orcEf(V, cat), g = G[V][cat] || 0; tO += o.v; tG += g; tI += o.v; soma(V, cat, o.v, g); return linhaOrc(V, cat, o, g); }).join('');
-    html = bloco('Individual', V, lisI, tI) + bloco('Casal, parte ' + (V === 'Alex' ? 'do Alex' : 'da Mari'), 'casal', lisC, tC);
+    const ind = ordem(V).map(cat => item(V, cat, orcEf(V, cat), G[V][cat] || 0));
+    const cas = ordem('casal').map(cat => { const ot = orcEf('casal', cat); return item('casal', cat, { v: ot.v * share(V, cat, state.mes), mes: ot.mes }, G[V][cat] || 0); });
+    html = bloco('Individual', V, ind) + bloco('Casal, parte ' + dosNome(V), 'casal', cas);
   }
   $('ogrupos').innerHTML = html;
   const sobra = zero(tO - tG);
@@ -650,7 +660,22 @@ function renderOrcamento(forcar) {
   $('osub').textContent = 'Gasto ' + brl.format(zero(tG)) + ' de ' + brl.format(tO);
   const pct = tO > 0 ? Math.min(100, tG / tO * 100) : 0;
   $('obar').style.width = pct.toFixed(1) + '%'; $('obar').className = tG > tO + 0.004 ? 'passou' : pct >= 85 ? 'alto' : '';
-  $('oresumo').innerHTML = '';   // resumo (fixos/variáveis e comparação com o mês anterior) tirado a pedido; resumoOrc continua aqui se quiser voltar
+  $('oresumo').innerHTML = painelOrc(LIN);   // no lugar do "Posso gastar": fixos a lançar, variáveis livres e o que passou
+}
+/* Painel do topo do orçamento */
+function painelOrc(L) {
+  const nomes = arr => { const n = arr.sort((a, b) => b.x - a.x).map(r => esc(r.cat)); return n.length > 3 ? n.slice(0, 3).join(', ') + ' e mais ' + (n.length - 3) : n.join(', ').replace(/, ([^,]*)$/, ' e $1'); };
+  const fx = L.filter(r => r.fixo && r.o - r.gasto > 0.004).map(r => ({ cat: r.cat, x: r.o - r.gasto }));
+  const vr = L.filter(r => !r.fixo && r.o - r.gasto > 0.004).map(r => ({ cat: r.cat, x: r.o - r.gasto }));
+  const ps = L.filter(r => r.gasto - r.o > 0.004).map(r => ({ cat: r.cat, x: r.gasto - r.o }));
+  const tot = a => a.reduce((t, r) => t + r.x, 0);
+  const hj = hoje(), atual = state.mes === hj.slice(0, 7);
+  const ult = new Date(Number(state.mes.slice(0, 4)), Number(state.mes.slice(5)), 0).getDate(), resta = atual ? ult - Number(hj.slice(8)) + 1 : 0;
+  const it = (cls, rot, v, det) => `<div class="pit ${cls}"><div class="pt1"><span>${rot}</span><b>${esc(brl.format(zero(v)))}</b></div><small>${det}</small></div>`;
+  return `<div class="painel">` +
+    it('', 'Fixos a lançar', tot(fx), fx.length ? nomes(fx) : 'Todos lançados') +
+    it('', 'Variáveis ainda livres', tot(vr), vr.length ? (resta ? 'Dá ' + esc(brl.format(tot(vr) / resta)) + ' por dia até ' + ult + '/' + state.mes.slice(5) : nomes(vr)) : 'Nada livre') +
+    (ps.length ? it('neg', 'Passou do orçamento', tot(ps), nomes(ps)) : it('ok', 'Passou do orçamento', 0, 'Nenhuma categoria passou')) + `</div>`;
 }
 /* Resumo: fixos x variáveis do mês e comparação com o mês anterior */
 function totalVisao(G, V) {
@@ -719,12 +744,52 @@ $('ogrupos').addEventListener('click', e => {
   orcSel = orcSel === id ? null : id; orcSelDel = false;
   renderOrcamento(true);
 });
-$('ogrupos').addEventListener('click', e => { const b = e.target.closest('button[data-nova]'); if (b) abrirNova(b.dataset.nova); });
-function abrirNova(key) {
+/* ---------- segurar a categoria: troca entre fixo e variável ---------- */
+let orcFlash = null, flashT = 0, lp = null;
+function ajustaClasse(cl, g, cat, fixo, cats) {
+  if (!cl[g]) cl[g] = { base: 'fixo', excecoes: cats.filter(c => c !== cat && !fixoDe(g, c)) };
+  const k = cl[g], ex = (k.excecoes || []).filter(c => c !== cat);
+  if ((k.base === 'fixo') !== fixo) ex.push(cat);
+  k.excecoes = ex;
+}
+function alternaClasse(g, cat) {
+  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+  if (!listasDoc) { toast('As categorias ainda estão carregando.'); return; }
+  const antes = JSON.parse(JSON.stringify(listasDoc)), novo = JSON.parse(JSON.stringify(listasDoc));
+  const cl = JSON.parse(JSON.stringify(CLASSE)), fixo = !fixoDe(g, cat);
+  ajustaClasse(cl, g, cat, fixo, [...new Set([...gruposCats()[g], ...ordem(g)])]);
+  novo.classe = cl;
+  orcSel = null; orcSelDel = false;
+  orcFlash = g + '|' + cat; clearTimeout(flashT); flashT = setTimeout(() => { orcFlash = null; }, 1500);
+  if (navigator.vibrate) navigator.vibrate(15);
+  grava(setDoc(doc(fs, 'config', 'listas'), novo));
+  ofereceDesfazer(cat + ' agora é ' + (fixo ? 'fixo' : 'variável'), () => grava(setDoc(doc(fs, 'config', 'listas'), antes)));
+}
+function lpFim() {
+  if (!lp) return;
+  clearTimeout(lp.t); lp.b.classList.remove('segura');
+  if (lp.feito) lp.ate = Date.now() + 600; else lp = null;
+}
+$('ogrupos').addEventListener('pointerdown', e => {
+  const b = e.target.closest('button.orow'); if (!b || (e.pointerType === 'mouse' && e.button !== 0)) return;
+  if (lp) { clearTimeout(lp.t); lp.b.classList.remove('segura'); }
+  const at = { b, x: e.clientX, y: e.clientY, feito: false, ate: Infinity };
+  at.t = setTimeout(() => { at.feito = true; b.classList.remove('segura'); alternaClasse(b.dataset.g, b.dataset.cat); }, 550);
+  lp = at; b.classList.add('segura');
+});
+$('ogrupos').addEventListener('pointermove', e => { if (lp && !lp.feito && Math.hypot(e.clientX - lp.x, e.clientY - lp.y) > 10) lpFim(); });
+for (const ev of ['pointerup', 'pointercancel', 'pointerleave']) $('ogrupos').addEventListener(ev, lpFim);
+addEventListener('scroll', () => { if (lp && !lp.feito) lpFim(); }, { passive: true, capture: true });
+$('ogrupos').addEventListener('contextmenu', e => { if (e.target.closest('button.orow')) e.preventDefault(); });
+// o toque que terminou o "segurar" não abre a categoria
+$('ogrupos').addEventListener('click', e => { if (lp && lp.feito) { const vale = Date.now() < lp.ate; lp = null; if (vale) { e.preventDefault(); e.stopPropagation(); } } }, true);
+$('ogrupos').addEventListener('click', e => { const b = e.target.closest('button[data-nova]'); if (b) abrirNova(b.dataset.nova, b.dataset.tipo); });
+function abrirNova(key, tipo) {
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
   orcSel = null; orcSelDel = false; renderOrcamento(true);
   oed.nova = true; oed.g = key; oed.cat = ''; oed.esc = 'todos'; oed.v0 = 0; oed.mes0 = false; oed.btn = null;
-  $('oedt').textContent = 'Nova categoria ' + (key === 'casal' ? 'do casal' : key === 'Alex' ? 'do Alex' : 'da Mari');
+  oed.tipo = tipo === 'fixo' || tipo === 'variavel' ? tipo : (CLASSE[key] && CLASSE[key].base === 'fixo' ? 'fixo' : 'variavel');
+  $('oedt').textContent = 'Nova categoria ' + (oed.tipo === 'fixo' ? 'fixa ' : 'variável ') + dosNome(key);
   $('onomel').hidden = false; $('ocatx').value = '';
   $('oedp').textContent = key === 'casal' ? 'Orçamento total do casal (pode deixar 0 e definir depois).' : 'Orçamento (pode deixar 0 e definir depois).';
   $('oval').value = '';
@@ -812,7 +877,7 @@ function salvarOrc() {
     const nomes = [...gruposCats()[oed.g], nome];
     const erroNomes = checarNomes(oed.g, nomes);
     if (erroNomes) return erroOed(erroNomes);
-    aplicarCategorias(oed.g, nomes, new Map());
+    aplicarCategorias(oed.g, nomes, new Map(), { cat: nome, fixo: oed.tipo === 'fixo' });
     if (oed.g === 'casal' && Number($('odr').value) !== oed.div0) salvaDivisao(nome, null, Number($('odr').value) / 100, 'todos');
     const val = Math.round(vn * 100) / 100;
     if (val > 0) {
@@ -1101,7 +1166,7 @@ function checarNomes(key, nomes) {
   }
   return '';
 }
-function aplicarCategorias(key, nomes, ren) {
+function aplicarCategorias(key, nomes, ren, classeNova) {
   const g = gruposCats();
   g[key] = nomes;
   const base = listasDoc ? JSON.parse(JSON.stringify(listasDoc)) : { listas: {}, cartoes: CARTOES, cores: COR, gradientes: GRAD, orcCats: ORC_CATS };
@@ -1117,6 +1182,7 @@ function aplicarCategorias(key, nomes, ren) {
   // fixas/variáveis acompanham renomear e excluir
   const cl = JSON.parse(JSON.stringify(CLASSE));
   if (cl[key]) cl[key].excecoes = (cl[key].excecoes || []).map(c => ren.get(c) || c).filter(c => nomes.includes(c));
+  if (classeNova) ajustaClasse(cl, key, classeNova.cat, classeNova.fixo, nomes);
   base.classe = cl;
   const ops = [['set', doc(fs, 'config', 'listas'), base]];
   if (ren.size) {
