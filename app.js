@@ -105,13 +105,12 @@ function renderForm() {
   const f = state.form, L = LISTAS[f.aba];
   $('aba').innerHTML = segHTML(ABAS, f.aba);
   const colunas = cols => `<div class="cols" style="--n:${cols.length}">` + cols.map(([tit, itens]) => `<div class="col"><p class="ctit">${esc(tit)}</p>${itens || '<p class="cvazio">Nenhuma</p>'}</div>`).join('') + `</div>`;
-  const comCaixinha = new Set([...(CAIXINHAS.Casal || []), ...(f.aba !== 'Casal' ? (CAIXINHAS[f.aba] || []) : [])]);
   const btnCat = c => `<button type="button" data-v="${esc(c)}" aria-pressed="${c === f.cat}">${esc(c)}</button>`;
   // Duas colunas sem título: fixas à esquerda, variáveis à direita (grupo sem classificação: pela caixinha, como antes)
-  const duas = (esq, dir) => `<div class="cols" style="--n:2"><div class="col">${esq.map(btnCat).join('')}</div><div class="col">${dir.map(btnCat).join('')}</div></div>`;
-  const porTipo = (g, cats) => CLASSE[g]
-    ? duas(cats.filter(c => ehFixo(g, c)), cats.filter(c => !ehFixo(g, c)))
-    : duas(cats.filter(c => !comCaixinha.has(c)), cats.filter(c => comCaixinha.has(c)));
+  // Duas colunas, fixas à esquerda e variáveis à direita, com a mesma etiqueta do Orçamento; seguem a classificação de lá (fixoDe)
+  const etiqueta = fx => `<p class="ctipo"><b class="tpill ${fx ? 'ofx' : 'ovr'}">${fx ? 'Fixos' : 'Variáveis'}</b></p>`;
+  const coluna = (fx, cs) => `<div class="col">${etiqueta(fx)}${cs.length ? cs.map(btnCat).join('') : '<p class="cvazio">Nenhuma</p>'}</div>`;
+  const porTipo = (g, cats) => `<div class="cols" style="--n:2">${coluna(true, cats.filter(c => fixoDe(g, c)))}${coluna(false, cats.filter(c => !fixoDe(g, c)))}</div>`;
   if (f.aba === 'Casal') $('cats').innerHTML = porTipo('casal', L.cats);
   else {
     const doCasal = new Set(LISTAS.Casal.cats);
