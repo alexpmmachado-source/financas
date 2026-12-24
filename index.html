@@ -200,16 +200,6 @@ button.pbtn:disabled{cursor:default;opacity:1}
 
 <style>
 .lh{display:grid;gap:4px}
-.busca{position:relative;margin-top:14px}
-.busca input{width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:12px;min-height:44px;padding:0 42px 0 38px;font-size:16px;color:var(--ink);-webkit-appearance:none;appearance:none}
-.busca input:focus{outline:none;border-color:light-dark(var(--navy),#8fb0ff)}
-.busca input::-webkit-search-cancel-button,.busca input::-webkit-search-decoration{-webkit-appearance:none;display:none}
-.lupa{position:absolute;left:12px;top:50%;width:18px;height:18px;transform:translateY(-50%);fill:none;stroke:var(--mut);stroke-width:2;stroke-linecap:round;pointer-events:none}
-.blimpa{position:absolute;right:6px;top:50%;transform:translateY(-50%);width:32px;height:32px;border:0;border-radius:50%;background:var(--soft);color:var(--mut);font-size:20px;line-height:1;display:grid;place-items:center;padding:0}
-.blimpa:not(:disabled):active{transform:translateY(-50%) scale(.9)}
-.blimpa[hidden],.bescopo[hidden]{display:none}
-.bescopo{margin-top:10px}
-.lmais{padding:12px 2px;color:var(--mut);font-size:14px}
 .list{list-style:none;margin:14px 0 0;padding:0}
 .list li+li{border-top:1px solid var(--line)}
 .list .lrow{width:100%;display:grid;grid-template-columns:44px minmax(0,1fr) auto;gap:12px;align-items:center;text-align:left;border:0;background:none;padding:12px 2px;color:var(--ink)}
@@ -234,12 +224,6 @@ button.pbtn:disabled{cursor:default;opacity:1}
 </style>
   <section class="card" aria-labelledby="ltitle">
     <div class="lh"><h2 id="ltitle">Lançamentos do mês</h2><span class="cnt" id="cnt"></span></div>
-    <div class="busca">
-      <svg class="lupa" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.5" cy="8.5" r="6"/><path d="M13 13l5 5"/></svg>
-      <input id="busca" type="search" placeholder="Buscar: categoria, anotação, cartão, valor…" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" enterkeyhint="search" aria-label="Buscar lançamento">
-      <button type="button" class="blimpa" id="blimpa" hidden aria-label="Limpar busca">×</button>
-    </div>
-    <div class="seg bescopo" id="bescopo" role="group" aria-label="Buscar em" hidden></div>
     <div class="seg" id="filtro" role="group" aria-label="Mostrar"></div>
     <ul class="list" id="lista"></ul>
     <p class="vazio" id="vazio" hidden>Nenhum lançamento neste mês.</p>
@@ -570,6 +554,6 @@ button:not(:disabled):active,.tabs a:active{transform:scale(.95)}
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=28"></script>
+<script type="module" src="./app.js?v=29"></script>
 </body>
 </html>
