@@ -138,6 +138,7 @@ function atualizaCancelar() {
 }
 function cancelarLanc() {
   const ed = !!state.edit;
+  fechaTeclado();
   const a = document.activeElement; if (a && a.blur && $('formcard').contains(a)) a.blur();
   state.edit = null; state.form = novoForm(state.form.aba); erro(''); erroValor('');
   renderForm(); mostraPasso();
@@ -364,7 +365,7 @@ function renderOrcamento(forcar) {
 }
 $('ovisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.ovisao = b.dataset.v; orcSel = null; orcSelDel = false; renderOrcamento(true); });
 const oed = { g: null, cat: null, esc: 'mes', btn: null };
-function fecharOed() { $('oed').hidden = true; if (oed.btn && oed.btn.isConnected) oed.btn.focus(); else { const b = $('ogrupos').querySelector(`button[data-g="${CSS.escape(oed.g || '')}"][data-cat="${CSS.escape(oed.cat || '')}"]`); if (b) b.focus(); } }
+function fecharOed() { fechaTeclado(); $('oed').hidden = true; if (oed.btn && oed.btn.isConnected) oed.btn.focus(); else { const b = $('ogrupos').querySelector(`button[data-g="${CSS.escape(oed.g || '')}"][data-cat="${CSS.escape(oed.cat || '')}"]`); if (b) b.focus(); } }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('oed').hidden) fecharOed();
@@ -396,11 +397,11 @@ function abrirNova(key) {
   orcSel = null; orcSelDel = false; renderOrcamento(true);
   oed.nova = true; oed.g = key; oed.cat = ''; oed.esc = 'todos'; oed.v0 = 0; oed.mes0 = false; oed.btn = null;
   $('oedt').textContent = 'Nova categoria ' + (key === 'casal' ? 'do casal' : key === 'Alex' ? 'do Alex' : 'da Mari');
-  $('onomel').hidden = false; $('onome').value = '';
+  $('onomel').hidden = false; $('ocatx').value = '';
   $('oedp').textContent = key === 'casal' ? 'Orçamento total do casal (pode deixar 0 e definir depois).' : 'Orçamento (pode deixar 0 e definir depois).';
   $('oval').value = '';
   $('opadrao').hidden = true; $('oerr').hidden = true;
-  renderOesc(); $('oed').hidden = false; $('onome').focus({ preventScroll: true });
+  renderOesc(); $('oed').hidden = false; $('ocatx').focus({ preventScroll: true });
 }
 function abrirOed(g, cat) {
   oed.nova = false;
@@ -408,7 +409,7 @@ function abrirOed(g, cat) {
   const o = orcEf(g, cat); oed.v0 = o.v; oed.mes0 = o.mes;
   const balde = ehBalde(cat);
   $('oedt').textContent = balde ? cat : 'Editar categoria';
-  $('onomel').hidden = balde; $('onome').value = cat;
+  $('onomel').hidden = balde; $('ocatx').value = cat;
   const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
   $('oedp').textContent = (g === 'casal' ? 'Orçamento total do casal. ' : 'Orçamento. ') + (o.mes
     ? 'Em ' + mesNome + ' vale ' + brl.format(o.v) + ' só neste mês; o padrão dos outros meses é ' + brl.format(valPadrao(g, cat)) + '.'
@@ -420,11 +421,7 @@ function abrirOed(g, cat) {
   focaValor();
 }
 // Põe o cursor no valor já selecionado (digitar substitui). setSelectionRange é o que funciona no iPhone.
-function focaValor() {
-  const i = $('oval'); i.focus({ preventScroll: true });
-  const sel = () => { try { i.setSelectionRange(0, i.value.length); } catch (_) { i.select(); } };
-  sel(); setTimeout(() => { if (document.activeElement === i) sel(); }, 40);
-}
+function focaValor() { ativaValor($('oval')); }
 function renderOesc() {
   const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
   $('oesc').innerHTML = `<button type="button" data-v="mes" aria-pressed="${oed.esc === 'mes'}">Só em ${esc(mesNome)}</button><button type="button" data-v="todos" aria-pressed="${oed.esc === 'todos'}">Todos os meses</button>`;
@@ -433,7 +430,7 @@ $('oesc').addEventListener('click', e => { const b = e.target.closest('button');
 $('ocancel').addEventListener('click', fecharOed);
 $('oed').addEventListener('click', e => { if (e.target === $('oed')) fecharOed(); });
 $('oval').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvarOrc(); } });
-$('onome').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); focaValor(); } });
+$('ocatx').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); focaValor(); } });
 $('osalvar').addEventListener('click', salvarOrc);
 $('opadrao').addEventListener('click', () => {
   grava(deleteDoc(orcRef(state.mes, oed.g, oed.cat)));
@@ -442,7 +439,7 @@ $('opadrao').addEventListener('click', () => {
 function salvarOrc() {
   const erroOed = t => { $('oerr').textContent = t; $('oerr').hidden = false; };
   if (oed.nova) {
-    const nome = limpaNome($('onome').value);
+    const nome = limpaNome($('ocatx').value);
     if (!nome) return erroOed('Digite o nome da categoria.');
     const txt = String($('oval').value).trim(), vn = txt ? num(txt) : 0;
     if (!(vn >= 0)) return erroOed('Confira o valor.');
@@ -466,7 +463,7 @@ function salvarOrc() {
   const val = Math.round(v * 100) / 100;
   let cat = oed.cat, renomeou = false;
   if (!ehBalde(cat)) {
-    const novo = limpaNome($('onome').value);
+    const novo = limpaNome($('ocatx').value);
     if (!novo) return erroOed('Digite o nome da categoria.');
     if (novo !== cat) {
       const nomes = gruposCats()[oed.g].map(c => c === cat ? novo : c);
@@ -567,8 +564,8 @@ $('quem').addEventListener('click', e => { const b = e.target.closest('button');
 $('valor').addEventListener('input', e => { state.form.valor = e.target.value; erroValor(''); atualizaCancelar(); $('salvar').textContent = state.edit ? 'Salvar alteração' : (num(state.form.valor) > 0 ? 'Lançar ' + brl.format(num(state.form.valor)) : 'Lançar'); });
 function continuar() {
   const f = state.form;
-  if (!(num(f.valor) > 0)) { erroValor('Digite o valor.'); $('valor').focus(); return; }
-  erroValor(''); f.ok.valor = true; $('valor').blur(); avanca();
+  if (!(num(f.valor) > 0)) { erroValor('Digite o valor.'); ativaValor($('valor')); return; }
+  erroValor(''); f.ok.valor = true; fechaTeclado(); $('valor').blur(); avanca();
 }
 $('valor').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); continuar(); } });
 $('vok').addEventListener('click', continuar);
@@ -579,10 +576,11 @@ $('fluxo').addEventListener('click', e => {
   if (f.passo === 'valor') f.ok.valor = num(f.valor) > 0;
   if (!podeIr(f, p)) { renderForm(); return; }
   f.passo = p; erroValor(''); renderForm(); mostraPasso();
-  if (p === 'valor') { const i = $('valor'); i.focus(); try { i.setSelectionRange(0, i.value.length); } catch (_) {} }
+  if (p === 'valor') ativaValor($('valor'));
 });
 $('data').addEventListener('input', e => { state.form.data = e.target.value; });
 $('nota').addEventListener('input', e => { state.form.nota = e.target.value; atualizaCancelar(); });
+$('nota').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } });
 $('salvar').addEventListener('click', salvar);
 $('cancelar').addEventListener('click', cancelarLanc);
 $('fcancel').addEventListener('click', cancelarLanc);
@@ -781,8 +779,8 @@ function detalheCx(nome, itens) {
     (it.manual ? `<button type="button" class="cxdel${cx.del === it.id ? ' conf' : ''}" data-del="${esc(it.id)}" aria-label="${cx.del === it.id ? 'Confirmar: apagar movimento' : 'Apagar movimento'}">${cx.del === it.id ? 'Apagar' : '×'}</button>` : '<span></span>') + `</li>`).join('');
   return `<div class="cxdet">` +
     `<div class="chips cxtipos" role="group" aria-label="Movimento">${TIPOS_CX.map(t => `<button type="button" data-tipo="${t}" aria-pressed="${f.tipo === t}">${t}</button>`).join('')}</div>` +
-    `<label class="money"><span>R$</span><input id="cxvalor" inputmode="decimal" enterkeyhint="done" placeholder="0,00" autocomplete="off" aria-label="Valor" value="${esc(f.valor)}"></label>` +
-    `<div class="two"><label>Data<input type="date" id="cxdata" value="${esc(f.data)}"></label><label>Anotação<input id="cxnota" autocomplete="off" placeholder="Opcional" value="${esc(f.nota)}"></label></div>` +
+    `<label class="money"><span>R$</span><button type="button" class="vin" id="cxvalor" value="${esc(f.valor)}" data-ph="0,00" data-ok="Salvar" aria-label="Valor"></button></label>` +
+    `<div class="two"><label>Data<input type="date" id="cxdata" value="${esc(f.data)}"></label><label>Anotação<input id="cxnota" autocomplete="off" autocapitalize="sentences" autocorrect="on" enterkeyhint="done" placeholder="Opcional" value="${esc(f.nota)}"></label></div>` +
     `<div class="actions"><button class="primary" type="button" data-acao="cxsalvar">Salvar movimento</button></div>` +
     (lista ? `<p class="lbl">Movimentos</p><ul class="cxmov">${lista}</ul>` : '<p class="nota">Nenhum movimento ainda.</p>') + `</div>`;
 }
@@ -821,7 +819,7 @@ $('cxvisao').addEventListener('click', e => { const b = e.target.closest('button
 function salvarMov(dono, nome) {
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
   const f = cx.form, v = num(f.valor);
-  if (!(v > 0)) { toast('Digite o valor.'); const i = $('cxvalor'); if (i) i.focus(); return; }
+  if (!(v > 0)) { toast('Digite o valor.'); ativaValor($('cxvalor')); return; }
   if (!/^\d{4}-\d{2}-\d{2}$/.test(f.data)) { toast('Escolha a data.'); return; }
   const d = { dono, caixinha: nome, tipo: f.tipo, valor: Math.round(v * 100) / 100, data: f.data, mes: f.data.slice(0, 7), nota: f.nota.trim(), pessoa: me || '', criado: Date.now() };
   grava(setDoc(doc(collection(fs, 'movimentos')), d));
@@ -1097,6 +1095,78 @@ onAuthStateChanged(auth, async user => {
   $('verif').hidden = true;
   conectar();
 });
+
+/* ---------- teclado numérico do app ----------
+   No celular, os campos de valor usam este teclado em vez do teclado do iPhone (que vem com a barra
+   "Preencher automaticamente / ✓" por cima). No computador, digita-se direto pelo teclado físico. */
+const TOQUE = matchMedia('(pointer: coarse)').matches;
+const tec = { el: null, id: '', troca: false };
+function alvoTec() {
+  if (tec.el && !tec.el.isConnected) { tec.el = tec.id ? $(tec.id) : null; if (tec.el) tec.el.classList.add('ativo'); }
+  return tec.el;
+}
+function ativaValor(el) {
+  if (!el || el.disabled) return;
+  const a = document.activeElement;
+  if (a && a !== el && (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA')) a.blur();
+  if (tec.el && tec.el !== el && tec.el.isConnected) tec.el.classList.remove('ativo', 'sel');
+  tec.el = el; tec.id = el.id; tec.troca = el.value !== '';   // com valor: o primeiro número digitado substitui
+  el.classList.add('ativo'); el.classList.toggle('sel', tec.troca);
+  if (!TOQUE) { el.focus(); return; }
+  const t = $('teclado'), abrindo = t.hidden;
+  $('tecok').textContent = el.dataset.ok || 'OK';
+  t.hidden = false; document.body.classList.add('com-teclado');
+  document.documentElement.style.setProperty('--tech', t.offsetHeight + 'px');
+  requestAnimationFrame(() => {
+    const r = el.getBoundingClientRect(), topoTec = innerHeight - t.offsetHeight;
+    if (r.bottom > topoTec - 12 || r.top < 0) el.scrollIntoView({ block: 'center', behavior: abrindo ? 'smooth' : 'auto' });
+  });
+}
+function fechaTeclado() {
+  const el = tec.el && tec.el.isConnected ? tec.el : (tec.id ? $(tec.id) : null);
+  if (el) el.classList.remove('ativo', 'sel');
+  tec.el = null; tec.id = ''; tec.troca = false;
+  if (!$('teclado').hidden) { $('teclado').hidden = true; document.body.classList.remove('com-teclado'); }
+}
+function teclaValor(k) {
+  const el = alvoTec(); if (!el) return;
+  let v = tec.troca ? '' : String(el.value || '');
+  if (tec.troca) { tec.troca = false; el.classList.remove('sel'); }
+  if (k === 'apaga') v = v.slice(0, -1);
+  else if (k === ',') { if (!v.includes(',')) v = (v || '0') + ','; }
+  else if (/^\d$/.test(k)) {
+    const i = v.indexOf(',');
+    if (i >= 0) { if (v.length - i - 1 < 2) v += k; }
+    else if (v.length < 9) v = (v === '0' ? '' : v) + k;
+  } else return;
+  el.value = v;
+  el.dispatchEvent(new Event('input', { bubbles: true }));
+}
+function okTeclado() {
+  const el = alvoTec(); if (!el) return;
+  fechaTeclado();
+  el.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true, cancelable: true }));
+}
+$('teclado').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.id === 'tecok') okTeclado(); else teclaValor(b.dataset.t);
+});
+document.addEventListener('click', e => {
+  if (!$('teclado').hidden && !e.target.closest('#teclado, .vin, label.money')) fechaTeclado();
+}, true);
+document.addEventListener('click', e => { const v = e.target.closest('.vin'); if (v) ativaValor(v); });
+document.addEventListener('keydown', e => {
+  const el = e.target.closest && e.target.closest('.vin'); if (!el) return;
+  if (tec.el !== el) { tec.el = el; tec.id = el.id; tec.troca = false; el.classList.add('ativo'); }
+  if (/^\d$/.test(e.key)) { e.preventDefault(); teclaValor(e.key); }
+  else if (e.key === ',' || e.key === '.') { e.preventDefault(); teclaValor(','); }
+  else if (e.key === 'Backspace' || e.key === 'Delete') { e.preventDefault(); teclaValor('apaga'); }
+});
+document.addEventListener('focusout', e => {
+  const el = e.target; if (TOQUE || !el.classList || !el.classList.contains('vin')) return;
+  el.classList.remove('ativo', 'sel'); if (tec.el === el) { tec.el = null; tec.id = ''; tec.troca = false; }
+});
+addEventListener('hashchange', fechaTeclado);
 
 /* ---------- toque ---------- */
 document.addEventListener('touchstart', () => {}, { passive: true });
