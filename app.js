@@ -71,6 +71,14 @@ function nomeMes(m) { const [y, mm] = m.split('-').map(Number); const n = MESES[
 function somaMes(m, k) { let [y, mm] = m.split('-').map(Number); mm += k; while (mm < 1) { mm += 12; y--; } while (mm > 12) { mm -= 12; y++; } return y + '-' + pad(mm); }
 
 let divisao = { padrao: 0.5, categorias: {} };
+/* Salário de cada um (config/salarios): padrao = todos os meses; meses['AAAA-MM'] = valor só daquele mês */
+let SAL = { padrao: {}, meses: {} };
+function salarioDe(P, mes) {
+  const m = SAL.meses && SAL.meses[mes] && SAL.meses[mes][P];
+  if (typeof m === 'number') return { v: m, mes: true, def: true };
+  const p = SAL.padrao && SAL.padrao[P];
+  return typeof p === 'number' ? { v: p, mes: false, def: true } : { v: 0, mes: false, def: false };
+}
 const orc = { padrao: {}, meses: {} }, orcDocs = new Map();
 let orcLoaded = false;
 let me = null, canWrite = true, loaded = false, pendente = false, acessoNegado = false;
@@ -661,22 +669,28 @@ function renderOrcamento(forcar) {
   $('osub').textContent = 'Gasto ' + brl.format(zero(tG)) + ' de ' + brl.format(tO);
   const pct = tO > 0 ? Math.min(100, tG / tO * 100) : 0;
   $('obar').style.width = pct.toFixed(1) + '%'; $('obar').className = tG > tO + 0.004 ? 'passou' : pct >= 85 ? 'alto' : '';
-  $('oresumo').innerHTML = painelOrc(LIN);   // no lugar do "Posso gastar": fixos a lançar, variáveis livres e o que passou
+  $('oresumo').innerHTML = painelOrc(LIN, V, tO);   // resumo no fim da página: salário, orçamento total e não gasto
 }
-/* Painel do topo do orçamento */
-function painelOrc(L) {
-  const nomes = arr => { const n = arr.sort((a, b) => b.x - a.x).map(r => esc(r.cat)); return n.length > 3 ? n.slice(0, 3).join(', ') + ' e mais ' + (n.length - 3) : n.join(', ').replace(/, ([^,]*)$/, ' e $1'); };
-  const fx = L.filter(r => r.fixo && r.o - r.gasto > 0.004).map(r => ({ cat: r.cat, x: r.o - r.gasto }));
-  const vr = L.filter(r => !r.fixo && r.o - r.gasto > 0.004).map(r => ({ cat: r.cat, x: r.o - r.gasto }));
-  const ps = L.filter(r => r.gasto - r.o > 0.004).map(r => ({ cat: r.cat, x: r.gasto - r.o }));
-  const tot = a => a.reduce((t, r) => t + r.x, 0);
-  const hj = hoje(), atual = state.mes === hj.slice(0, 7);
-  const ult = new Date(Number(state.mes.slice(0, 4)), Number(state.mes.slice(5)), 0).getDate(), resta = atual ? ult - Number(hj.slice(8)) + 1 : 0;
-  const it = (cls, rot, v, det) => `<div class="pit ${cls}"><div class="pt1"><span>${rot}</span><b>${esc(brl.format(zero(v)))}</b></div><small>${det}</small></div>`;
-  return `<div class="painel">` +
-    it('', 'Fixos a lançar', tot(fx), fx.length ? nomes(fx) : 'Todos lançados') +
-    it('', 'Variáveis ainda livres', tot(vr), vr.length ? (resta ? 'Dá ' + esc(brl.format(tot(vr) / resta)) + ' por dia até ' + ult + '/' + state.mes.slice(5) : nomes(vr)) : 'Nada livre') +
-    (ps.length ? it('neg', 'Passou do orçamento', tot(ps), nomes(ps)) : it('ok', 'Passou do orçamento', 0, 'Nenhuma categoria passou')) + `</div>`;
+/* Resumo do orçamento (fim da página): salário, orçamento total e o que ainda não foi gasto nas categorias */
+function painelOrc(L, V, tO) {
+  const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
+  const sobras = L.filter(r => (V === 'Casal' ? r.g === 'casal' : r.g === V) && r.o - r.gasto > 0.004).map(r => ({ cat: r.cat, x: r.o - r.gasto })).sort((a, b) => b.x - a.x);
+  const naoGasto = sobras.reduce((t, r) => t + r.x, 0);
+  const listaSobras = sobras.length ? sobras.slice(0, 3).map(r => esc(r.cat) + ' ' + esc(brl.format(r.x))).join(' · ') + (sobras.length > 3 ? ' e mais ' + (sobras.length - 3) : '') : 'Tudo o que foi orçado já foi gasto';
+  const it = (cls, rot, val, det) => `<div class="pit ${cls}"><div class="pt1"><span>${rot}</span><b>${val}</b></div>${det ? `<small>${det}</small>` : ''}</div>`;
+  let sal, tot;
+  if (V === 'Casal') {
+    const A = salarioDe('Alex', state.mes), M = salarioDe('Mari', state.mes);
+    sal = it('', 'Salários', esc(brl.format(A.v + M.v)), A.def || M.def ? 'Alex ' + esc(brl.format(A.v)) + ' · Mari ' + esc(brl.format(M.v)) : 'Informe na visão do Alex e da Mari');
+    tot = it('', 'Orçamento total', esc(brl.format(tO)), '');
+  } else {
+    const S = salarioDe(V, state.mes), dif = S.v - tO;
+    sal = `<button type="button" class="pit pbt" id="osal" aria-label="Mudar o salário ${esc(dosNome(V))}"><div class="pt1"><span>Salário${LAPIS}</span><b>${S.def ? esc(brl.format(S.v)) : '<em>Informar</em>'}</b></div>` +
+      (S.mes ? `<small><span class="mes">valor só de ${esc(mesNome)}</span></small>` : !S.def ? '<small>Toque para informar quanto entra por mês</small>' : '') + `</button>`;
+    tot = it('', 'Orçamento total', esc(brl.format(tO)), S.def && S.v > 0 ? (dif >= -0.004 ? 'Sobram ' + esc(brl.format(dif)) + ' do salário' : '<span class="neg">Passa ' + esc(brl.format(-dif)) + ' do salário</span>') : '');
+  }
+  return `<h3 class="ogt"><span>Resumo de ${esc(mesNome)}</span></h3><div class="painel">` + sal + tot +
+    it('', 'Orçamento não gasto ' + (V === 'Casal' ? 'casal' : 'individual'), esc(brl.format(naoGasto)), listaSobras) + `</div>`;
 }
 /* Resumo: fixos x variáveis do mês e comparação com o mês anterior */
 function totalVisao(G, V) {
@@ -719,7 +733,7 @@ function resumoOrc(V, FV) {
 }
 $('ovisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.ovisao = b.dataset.v; orcSel = null; orcSelDel = false; renderOrcamento(true); });
 const oed = { g: null, cat: null, esc: 'mes', btn: null };
-function fecharOed() { fechaTeclado(); $('oed').hidden = true; if (oed.btn && oed.btn.isConnected) oed.btn.focus(); else { const b = $('ogrupos').querySelector(`button[data-g="${CSS.escape(oed.g || '')}"][data-cat="${CSS.escape(oed.cat || '')}"]`); if (b) b.focus(); } }
+function fecharOed() { fechaTeclado(); $('oed').hidden = true; oed.sal = null; if (oed.btn && oed.btn.isConnected) oed.btn.focus(); else { const b = $('ogrupos').querySelector(`button[data-g="${CSS.escape(oed.g || '')}"][data-cat="${CSS.escape(oed.cat || '')}"]`); if (b) b.focus(); } }
 document.addEventListener('keydown', e => {
   if (e.key !== 'Escape') return;
   if (!$('oed').hidden) fecharOed();
@@ -786,6 +800,7 @@ $('ogrupos').addEventListener('contextmenu', e => { if (e.target.closest('button
 $('ogrupos').addEventListener('click', e => { if (lp && lp.feito) { const vale = Date.now() < lp.ate; lp = null; if (vale) { e.preventDefault(); e.stopPropagation(); } } }, true);
 $('ogrupos').addEventListener('click', e => { const b = e.target.closest('button[data-nova]'); if (b) abrirNova(b.dataset.nova, b.dataset.tipo); });
 function abrirNova(key, tipo) {
+  oed.sal = null;
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
   orcSel = null; orcSelDel = false; renderOrcamento(true);
   oed.nova = true; oed.g = key; oed.cat = ''; oed.esc = 'todos'; oed.v0 = 0; oed.mes0 = false; oed.btn = null;
@@ -830,7 +845,7 @@ function salvaDivisao(cat, antigo, pct, esc) {   // grava a divisão como o valo
   grava(setDoc(doc(fs, 'config', 'divisao'), d));
 }
 function abrirOed(g, cat) {
-  oed.nova = false;
+  oed.sal = null; oed.nova = false;
   oed.g = g; oed.cat = cat; oed.esc = 'mes';
   const o = orcEf(g, cat); oed.v0 = o.v; oed.mes0 = o.mes;
   const balde = ehBalde(cat);
@@ -859,7 +874,42 @@ $('oed').addEventListener('click', e => { if (e.target === $('oed')) fecharOed()
 $('oval').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvarOrc(); } });
 $('ocatx').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); focaValor(); } });
 $('osalvar').addEventListener('click', salvarOrc);
+$('oresumo').addEventListener('click', e => { if (e.target.closest('#osal')) abrirSalario(state.ovisao || me || 'Casal'); });
+function abrirSalario(P) {
+  if (P !== 'Alex' && P !== 'Mari') return;
+  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+  orcSel = null; orcSelDel = false;
+  const S = salarioDe(P, state.mes), mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
+  oed.sal = P; oed.nova = false; oed.g = null; oed.cat = null; oed.btn = $('osal'); oed.esc = S.mes ? 'mes' : 'todos';
+  $('oedt').textContent = 'Salário ' + dosNome(P);
+  $('onomel').hidden = true; $('odiv').hidden = true;
+  const pad = SAL.padrao && typeof SAL.padrao[P] === 'number' ? SAL.padrao[P] : null;
+  $('oedp').textContent = !S.def ? 'Quanto entra por mês. Serve de base para comparar com o orçamento.'
+    : S.mes ? 'Em ' + mesNome + ' vale ' + brl.format(S.v) + ' só neste mês' + (pad !== null ? '; nos outros meses, ' + brl.format(pad) + '.' : '.')
+    : 'Vale ' + brl.format(S.v) + ' em todos os meses.';
+  $('oval').value = S.def ? String(S.v).replace('.', ',') : '';
+  $('opadrao').hidden = !S.mes; $('oerr').hidden = true;
+  renderOesc(); $('oed').hidden = false; focaValor();
+}
+function salvaSalario() {
+  const P = oed.sal, v = num($('oval').value), mes = state.mes;
+  if (!(v >= 0)) { $('oerr').textContent = 'Digite um valor.'; $('oerr').hidden = false; return; }
+  const val = Math.round(v * 100) / 100, antes = JSON.parse(JSON.stringify(SAL));
+  const d = { padrao: { ...(SAL.padrao || {}) }, meses: JSON.parse(JSON.stringify(SAL.meses || {})) };
+  const tiraMes = () => { if (d.meses[mes]) { delete d.meses[mes][P]; if (!Object.keys(d.meses[mes]).length) delete d.meses[mes]; } };
+  if (oed.esc === 'todos') { d.padrao[P] = val; tiraMes(); } else (d.meses[mes] = d.meses[mes] || {})[P] = val;
+  grava(setDoc(doc(fs, 'config', 'salarios'), d));
+  oed.sal = null; fecharOed();
+  ofereceDesfazer('Salário ' + dosNome(P) + ': ' + brl.format(val) + (oed.esc === 'todos' ? '' : ' só em ' + nomeMes(mes).split(' ')[0].toLowerCase()), () => grava(setDoc(doc(fs, 'config', 'salarios'), antes)));
+}
 $('opadrao').addEventListener('click', () => {
+  if (oed.sal) {
+    const P = oed.sal, mes = state.mes, antes = JSON.parse(JSON.stringify(SAL)), d = JSON.parse(JSON.stringify({ padrao: SAL.padrao || {}, meses: SAL.meses || {} }));
+    if (d.meses[mes]) { delete d.meses[mes][P]; if (!Object.keys(d.meses[mes]).length) delete d.meses[mes]; }
+    grava(setDoc(doc(fs, 'config', 'salarios'), d)); oed.sal = null; fecharOed();
+    ofereceDesfazer('Salário ' + dosNome(P) + ' voltou ao padrão', () => grava(setDoc(doc(fs, 'config', 'salarios'), antes)));
+    return;
+  }
   const ref = orcRef(state.mes, oed.g, oed.cat), antes = orcDocs.get(ref.id), cat = oed.cat;
   if (oed.g === 'casal' && divisao.meses && divisao.meses[cat] && typeof divisao.meses[cat][state.mes] === 'number') {
     const p = typeof (divisao.categorias || {})[cat] === 'number' ? divisao.categorias[cat] : divisao.padrao;
@@ -869,6 +919,7 @@ $('opadrao').addEventListener('click', () => {
   if (antes) ofereceDesfazer(cat + ' voltou ao padrão', () => grava(setDoc(ref, { ...antes }))); else toast(cat + ' voltou ao padrão');
 });
 function salvarOrc() {
+  if (oed.sal) return salvaSalario();
   const erroOed = t => { $('oerr').textContent = t; $('oerr').hidden = false; };
   if (oed.nova) {
     const nome = limpaNome($('ocatx').value);
@@ -1481,6 +1532,11 @@ function conectar() {
     if (!s.metadata.fromCache) rend.servidor = true;
     agenda('caixinhas'); atualizaRend();
   }, erroDados));
+  unsubs.push(onSnapshot(doc(fs, 'config', 'salarios'), s => {
+    const d = s.exists() ? s.data() : null;
+    SAL = { padrao: d && d.padrao && typeof d.padrao === 'object' ? d.padrao : {}, meses: d && d.meses && typeof d.meses === 'object' ? d.meses : {} };
+    agenda('orcamento');
+  }, erroDados));
   unsubs.push(onSnapshot(doc(fs, 'config', 'divisao'), s => {
     const d = s.exists() ? s.data() : null;
     divisao = d && typeof d === 'object' ? { padrao: typeof d.padrao === 'number' ? d.padrao : 0.5, categorias: d.categorias || {}, meses: d.meses && typeof d.meses === 'object' ? d.meses : {} } : { padrao: 0.5, categorias: {}, meses: {} };
@@ -1854,7 +1910,7 @@ const bk = { indice: null, servidor: false, lancOk: false, feita: '', timer: 0, 
 function dadosAtuais() {
   return { v: 1, quando: Date.now(), lancamentos: [...rows.values()], movimentos: [...movs.values()],
     orcamentos: [...orcDocs].map(([id, d]) => ({ id, ...d })),
-    config: { listas: listasDoc, divisao, caixinhas: CAIXINHAS, rendimentos: RENDE } };
+    config: { listas: listasDoc, divisao, caixinhas: CAIXINHAS, rendimentos: RENDE, salarios: SAL } };
 }
 function salvaCopia(id, motivo) {
   const d = dadosAtuais(), txt = JSON.stringify(d), partes = Math.max(1, Math.ceil(txt.length / BK_PARTE));
@@ -1926,6 +1982,7 @@ async function restaurarCopia(item) {
   if (c.divisao) ops.push(['set', doc(fs, 'config', 'divisao'), c.divisao]);
   if (c.caixinhas) ops.push(['set', doc(fs, 'config', 'caixinhas'), c.caixinhas]);
   if (c.rendimentos) ops.push(['set', doc(fs, 'config', 'rendimentos'), { itens: c.rendimentos }]);
+  if (c.salarios) ops.push(['set', doc(fs, 'config', 'salarios'), c.salarios]);
   for (let i = 0; i < ops.length; i += 450) {
     const b = writeBatch(fs);
     for (const [k, ref, x] of ops.slice(i, i + 450)) { if (k === 'set') b.set(ref, x); else b.delete(ref); }
