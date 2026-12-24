@@ -1592,10 +1592,13 @@ function simulaCx(dono, nome, lista, cdi) {
   return out;
 }
 function calculaRend(dono, nome, lista, cdi) { return simulaCx(dono, nome, lista, cdi).meses; }
+window.__rendDiag = () => ({ servidor: rend.servidor, movOk: rend.movOk, lancOk: bk.lancOk, loaded, cxLoaded, online: navigator.onLine, canWrite, acessoNegado, escritas: rend.escritas.length, ultimaRodada: rend.rodou || null, motivo: rend.motivo || null });
 function atualizaRend() {
   clearTimeout(rend.timer);
   rend.timer = setTimeout(async () => {
-    if (!rend.servidor || !rend.movOk || !bk.lancOk || !loaded || !cxLoaded || !navigator.onLine || !canWrite || acessoNegado) return;
+    rend.rodou = new Date().toLocaleTimeString();
+    if (!rend.servidor || !rend.movOk || !bk.lancOk || !loaded || !cxLoaded || !navigator.onLine || !canWrite || acessoNegado) { rend.motivo = 'condição'; return; }
+    rend.motivo = 'passou';
     const chaves = Object.keys(RENDE).filter(k => k.includes('|'));
     if (!chaves.length) return;
     const inicios = chaves.map(k => (listaRend(k).find(e => e.pct > 0) || {}).de).filter(Boolean).sort();
