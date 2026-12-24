@@ -419,6 +419,13 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .cxmov .cxn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .cxmov b{white-space:nowrap;font-size:15px;color:light-dark(#2e7d32,#7ed67f)}
 .cxmov b.neg{color:light-dark(#c62828,#ff7b7b)}
+.cxrend{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:0 0 12px;padding:8px 12px;border-radius:12px;background:var(--soft);font-size:14px;color:var(--ink)}
+.cxrend .lnk{flex:none}
+.cxrend.rended{display:block;background:none;padding:0;margin:0 0 4px}
+.cxrend.rended .lbl{margin-top:4px}
+.cxrend.rended .nota{margin-top:14px}
+.rendpct .vin{width:auto;flex:1}
+.rendpct span{flex:none;white-space:nowrap;font-size:18px}
 .cxtag{font-style:normal;font-size:12px;background:var(--soft);color:var(--mut);border-radius:99px;padding:1px 7px;margin-left:4px}
 .cxdel{border:1.5px solid var(--line);background:var(--card);border-radius:9px;min-height:32px;padding:0;font-size:16px;font-weight:700;color:light-dark(#c62828,#ff7b7b)}
 .cxdel.conf{background:#c62828;border-color:#c62828;color:#fff;font-size:12px}
@@ -632,6 +639,6 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=35"></script>
+<script type="module" src="./app.js?v=36"></script>
 </body>
 </html>

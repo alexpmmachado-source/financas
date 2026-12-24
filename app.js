@@ -67,6 +67,8 @@ let divisao = { padrao: 0.5, categorias: {} };
 const orc = { padrao: {}, meses: {} }, orcDocs = new Map();
 let orcLoaded = false;
 let me = null, canWrite = true, loaded = false, pendente = false, acessoNegado = false;
+let RENDE = {};   // rendimento automático: 'dono|caixinha' → [{ de: 'AAAA-MM-DD', pct: % do CDI }] (0 = não rende)
+const rend = { servidor: false, movOk: false, cdi: null, buscando: null, timer: 0, ed: null, forcou: 0, escritas: [] };
 let unsubs = [];
 const rows = new Map();
 const state = { mes: hoje().slice(0, 7), filtro: 'Todos', edit: null, form: null, ovisao: null, sel: null, selDel: false, busca: '', bescopo: 'mes' };
@@ -950,6 +952,12 @@ function aplicarCategorias(key, nomes, ren) {
     if (cxLista.some(c => ren.has(c))) {
       ops.push(['set', doc(fs, 'config', 'caixinhas'), { ...CAIXINHAS, [dono]: cxLista.map(c => ren.get(c) || c) }]);
       for (const m of movs.values()) if (m.dono === dono && ren.has(m.caixinha)) { const { id, ...resto } = m; ops.push(['set', doc(fs, 'movimentos', id), { ...resto, caixinha: ren.get(m.caixinha) }]); }
+      const rk = Object.keys(RENDE).filter(k => k.startsWith(dono + '|') && ren.has(k.slice(dono.length + 1)));
+      if (rk.length) {
+        const itens = { ...RENDE };
+        for (const k of rk) { itens[dono + '|' + ren.get(k.slice(dono.length + 1))] = itens[k]; delete itens[k]; }
+        ops.push(['set', doc(fs, 'config', 'rendimentos'), { itens }]);
+      }
     }
     if (key === 'casal') {
       const cats = { ...(divisao.categorias || {}) }; let mudou = false;
@@ -973,7 +981,7 @@ function saldoCx(dono, nome, semId) {
   for (const m of movs.values()) {
     if (m.dono !== dono || m.caixinha !== nome) continue;
     const v = (m.tipo === 'Resgatei' ? -1 : 1) * (Number(m.valor) || 0);
-    saldo += v; itens.push({ id: m.id, tipo: m.tipo, data: m.data, nota: m.nota, valor: v, criado: m.criado || 0, manual: true });
+    saldo += v; itens.push({ id: m.id, tipo: m.tipo, data: m.data, nota: m.nota, valor: v, criado: m.criado || 0, manual: !m.auto, auto: !!m.auto });
   }
   for (const r of rows.values()) {
     if (r.categoria !== nome || (r.pagamento !== 'Guardar' && r.pagamento !== 'Resgatar') || (semId && r.id === semId)) continue;
@@ -986,20 +994,22 @@ function saldoCx(dono, nome, semId) {
   }
   return { saldo, itens };
 }
-function detalheCx(nome, itens) {
-  const f = cx.form;
+function detalheCx(nome, itens, V) {
+  const f = cx.form, ed = rend.ed && rend.ed.k === V + '|' + nome;
   const lista = itens.slice().sort((a, b) => cmp(String(b.data), String(a.data)) || b.criado - a.criado).map(it =>
     `<li><span class="cxd">${esc(String(it.data).slice(8))}/${esc(String(it.data).slice(5, 7))}</span>` +
-    `<span class="cxn">${esc(it.tipo)}${it.nota ? ' · ' + esc(it.nota) : ''}${it.lanc ? '<i class="cxtag">lançamento</i>' : ''}</span>` +
+    `<span class="cxn">${esc(it.tipo)}${it.nota ? ' · ' + esc(it.nota) : ''}${it.lanc ? '<i class="cxtag">lançamento</i>' : ''}${it.auto ? '<i class="cxtag">automático</i>' : ''}</span>` +
     `<b class="${it.valor < 0 ? 'neg' : ''}">${it.valor < 0 ? '− ' : '+ '}${esc(brl.format(Math.abs(it.valor)))}</b>` +
     (it.manual ? `<button type="button" class="cxdel${cx.del === it.id ? ' conf' : ''}" data-del="${esc(it.id)}" aria-label="${cx.del === it.id ? 'Confirmar: apagar movimento' : 'Apagar movimento'}">${cx.del === it.id ? 'Apagar' : '×'}</button>` : '<span></span>') + `</li>`).join('');
-  return `<div class="cxdet">` +
+  const movsTxt = lista ? `<p class="lbl">Movimentos</p><ul class="cxmov">${lista}</ul>` : '<p class="nota">Nenhum movimento ainda.</p>';
+  if (ed) return `<div class="cxdet">${editorRend()}${movsTxt}</div>`;
+  return `<div class="cxdet">${linhaRend(V, nome)}` +
     `<div class="chips cxtipos" role="group" aria-label="Movimento">${TIPOS_CX.map(t => `<button type="button" data-tipo="${t}" aria-pressed="${f.tipo === t}">${t}</button>`).join('')}</div>` +
     `<label class="money"><span>R$</span><button type="button" class="vin" id="cxvalor" value="${esc(f.valor)}" data-ph="0,00" data-ok="Salvar" aria-label="Valor"></button></label>` +
     `<div class="two"><label>Data<input type="date" id="cxdata" value="${esc(f.data)}"></label><label>Anotação<input id="cxnota" autocomplete="off" autocapitalize="sentences" autocorrect="on" enterkeyhint="done" placeholder="Opcional" value="${esc(f.nota)}"></label></div>` +
     `<p class="aviso" id="cxaviso" hidden></p>` +
     `<div class="actions"><button class="primary" type="button" id="cxsalvarbtn" data-acao="cxsalvar">Salvar movimento</button></div>` +
-    (lista ? `<p class="lbl">Movimentos</p><ul class="cxmov">${lista}</ul>` : '<p class="nota">Nenhum movimento ainda.</p>') + `</div>`;
+    movsTxt + `</div>`;
 }
 function corpoEdicaoCx(dono) {
   const e = cx.edit, g = gruposCats();
@@ -1022,7 +1032,7 @@ function renderCaixinhas(forcar) {
   const lis = nomes.map(n => {
     const { saldo, itens } = saldoCx(V, n); total += saldo;
     const aberta = !cx.edit && cx.aberta === V + '|' + n;
-    return `<li><button type="button" class="cxrow" data-cx="${esc(n)}" aria-expanded="${aberta}"><b>${esc(n)}</b><span class="${saldo < -0.004 ? 'neg' : ''}">${esc(brl.format(zero(saldo)))}</span></button>${aberta ? detalheCx(n, itens) : ''}</li>`;
+    return `<li><button type="button" class="cxrow" data-cx="${esc(n)}" aria-expanded="${aberta}"><b>${esc(n)}</b><span class="${saldo < -0.004 ? 'neg' : ''}">${esc(brl.format(zero(saldo)))}</span></button>${aberta ? detalheCx(n, itens, V) : ''}</li>`;
   }).join('');
   $('cxtot').textContent = brl.format(zero(total)); $('cxtot').className = total < -0.004 ? 'neg' : '';
   const foco = document.activeElement;
@@ -1033,7 +1043,7 @@ function renderCaixinhas(forcar) {
   $('cxgrupos').innerHTML = `<section class="card" aria-labelledby="cxgt"><h3 class="gtit" id="cxgt"><span>Caixinhas ${esc(donoNome(V))}</span></h3>${corpo}</section>`;
   atualizaAvisoCx();
 }
-$('cxvisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cx.visao = b.dataset.v; cx.aberta = null; cx.edit = null; cx.del = null; renderCaixinhas(true); });
+$('cxvisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cx.visao = b.dataset.v; cx.aberta = null; cx.edit = null; cx.del = null; rend.ed = null; renderCaixinhas(true); });
 function atualizaAvisoCx() {
   const el = $('cxaviso'); if (!el) return;
   const V = cx.visao || me || 'Casal', nome = cx.aberta && cx.aberta.startsWith(V + '|') ? cx.aberta.slice(V.length + 1) : null;
@@ -1058,7 +1068,7 @@ $('cxgrupos').addEventListener('click', e => {
   const row = e.target.closest('.cxrow');
   if (row) {
     const id = V + '|' + row.dataset.cx;
-    cx.aberta = cx.aberta === id ? null : id; cx.del = null;
+    cx.aberta = cx.aberta === id ? null : id; cx.del = null; rend.ed = null;
     cx.form = { tipo: 'Guardei', valor: '', data: hoje(), nota: '' };
     renderCaixinhas(true); return;
   }
@@ -1072,6 +1082,10 @@ $('cxgrupos').addEventListener('click', e => {
     ofereceDesfazer('Movimento apagado', () => { if (copia) restauraDocs('movimentos', [copia]); }); return;
   }
   if (b.dataset.add) { cx.edit.itens.push({ nome: b.dataset.add, del: false, nova: true }); renderCaixinhas(true); return; }
+  if (b.dataset.rendp && rend.ed) { rend.ed.modo = b.dataset.rendp; renderCaixinhas(true); if (rend.ed.modo === 'outro') ativaValor($('rendpct')); return; }
+  if (b.dataset.acao === 'rendmudar' && aberta) { abreEditorRend(V, aberta); return; }
+  if (b.dataset.acao === 'rendcancelar') { rend.ed = null; renderCaixinhas(true); return; }
+  if (b.dataset.acao === 'rendsalvar') { salvaRend(); return; }
   const acao = b.dataset.acao, i = Number(b.dataset.i);
   if (acao === 'cxsalvar' && aberta) salvarMov(V, aberta);
   else if (acao === 'cxeditar') {
@@ -1095,8 +1109,11 @@ $('cxgrupos').addEventListener('input', e => {
   if (e.target.id === 'cxvalor') { cx.form.valor = e.target.value; atualizaAvisoCx(); }
   else if (e.target.id === 'cxdata') cx.form.data = e.target.value;
   else if (e.target.id === 'cxnota') cx.form.nota = e.target.value;
+  else if (e.target.id === 'rendpct' && rend.ed) rend.ed.pct = e.target.value;
+  else if (e.target.id === 'renddata' && rend.ed) rend.ed.de = e.target.value;
 });
 $('cxgrupos').addEventListener('keydown', e => {
+  if (e.key === 'Enter' && e.target.id === 'rendpct') { e.preventDefault(); salvaRend(); return; }
   if (e.key !== 'Enter' || !(e.target.id === 'cxvalor' || e.target.id === 'cxnota')) return;
   e.preventDefault();
   const V = cx.visao || me || 'Casal';
@@ -1157,6 +1174,7 @@ function erroDados(e) {
 }
 function pararDados() {
   bk.indice = null; bk.servidor = false; bk.lancOk = false; bk.feita = ''; bk.aberta = false; bk.conf = null; clearTimeout(bk.timer);
+  RENDE = {}; rend.servidor = false; rend.movOk = false; rend.ed = null; clearTimeout(rend.timer);
   for (const u of unsubs) { try { u(); } catch (_) {} }
   unsubs = [];
   rows.clear(); orcDocs.clear(); rebuildOrc(); movs.clear(); cxLoaded = false; cx.aberta = null; cx.edit = null;
@@ -1177,18 +1195,27 @@ function conectar() {
     if (state.sel && !rows.has(state.sel)) { state.sel = null; state.selDel = false; }
     atualizaStatus();
     if (muds.length || loaded !== antes) agenda('topo', 'lista', 'faturas', 'orcamento', 'caixinhas');
-    if (loaded) talvezCopia();
+    if (loaded) { talvezCopia(); atualizaRend(); }
   }, e => { clearTimeout(timer); loaded = true; erroDados(e); agenda('lista'); }));
   unsubs.push(onSnapshot(doc(fs, 'config', 'caixinhas'), s => {
     const d = s.exists() ? s.data() : null;
     CAIXINHAS = { Casal: [], Alex: [], Mari: [] };
     if (d) for (const k of ABAS) if (Array.isArray(d[k])) CAIXINHAS[k] = d[k];
-    agenda('caixinhas', 'orcamento', 'faturas', 'form');
+    agenda('caixinhas', 'orcamento', 'faturas', 'form'); atualizaRend();
   }, erroDados));
-  unsubs.push(onSnapshot(collection(fs, 'movimentos'), snap => {
-    for (const ch of snap.docChanges()) { if (ch.type === 'removed') movs.delete(ch.doc.id); else movs.set(ch.doc.id, { ...ch.doc.data(), id: ch.doc.id }); }
-    cxLoaded = true; agenda('caixinhas', 'orcamento', 'faturas'); talvezCopia();
+  unsubs.push(onSnapshot(collection(fs, 'movimentos'), { includeMetadataChanges: true }, snap => {
+    const muds = snap.docChanges(), antes = cxLoaded;
+    for (const ch of muds) { if (ch.type === 'removed') movs.delete(ch.doc.id); else movs.set(ch.doc.id, { ...ch.doc.data(), id: ch.doc.id }); }
+    rend.movOk = !snap.metadata.fromCache; cxLoaded = true;
+    if (muds.length || !antes) agenda('caixinhas', 'orcamento', 'faturas');
+    talvezCopia(); atualizaRend();
   }, e => { cxLoaded = true; agenda('caixinhas'); erroDados(e); }));
+  unsubs.push(onSnapshot(doc(fs, 'config', 'rendimentos'), s => {
+    const d = s.exists() ? s.data() : null;
+    RENDE = d && d.itens && typeof d.itens === 'object' ? d.itens : {};
+    if (!s.metadata.fromCache) rend.servidor = true;
+    agenda('caixinhas'); atualizaRend();
+  }, erroDados));
   unsubs.push(onSnapshot(doc(fs, 'config', 'divisao'), s => {
     const d = s.exists() ? s.data() : null;
     divisao = d && typeof d === 'object' ? { padrao: typeof d.padrao === 'number' ? d.padrao : 0.5, categorias: d.categorias || {} } : { padrao: 0.5, categorias: {} };
@@ -1335,6 +1362,147 @@ onAuthStateChanged(auth, async user => {
   conectar();
 });
 
+/* ---------- rendimento automático das caixinhas ----------
+   Cada caixinha pode render um % do CDI a partir de uma data (config/rendimentos). O app pega o CDI de cada dia útil
+   no Banco Central e grava um movimento "Rendeu" por mês e caixinha, com id fixo (rend-dono-caixinha-AAAA-MM),
+   que ele mesmo vai atualizando. Os dois celulares fazem a mesma conta, então chegam ao mesmo valor. */
+const CDI_KEY = 'financas-cdi', CDI_URL = 'https://api.bcb.gov.br/dados/serie/bcdata.sgs.12/dados?formato=json';
+try { rend.cdi = JSON.parse(localStorage.getItem(CDI_KEY) || 'null'); } catch (_) { rend.cdi = null; }
+const somaDias = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(x.getUTCDate() + n); return x.toISOString().slice(0, 10); };
+const dm = d => String(d).slice(8, 10) + '/' + String(d).slice(5, 7);
+const fmtPct = p => String(Math.round(p * 100) / 100).replace('.', ',');
+const idRend = (dono, nome, mes) => 'rend-' + slug(dono) + '-' + slug(nome) + '-' + mes;
+const listaRend = k => (Array.isArray(RENDE[k]) ? RENDE[k] : []).filter(e => e && /^\d{4}-\d{2}-\d{2}$/.test(e.de)).slice().sort((a, b) => cmp(a.de, b.de));
+function taxaEm(lista, d) { let p = 0; for (const e of lista) { if (e.de <= d) p = Number(e.pct) || 0; else break; } return p; }
+function cdiAnual() { const c = rend.cdi, t = c && c.ultimo ? c.dias[c.ultimo] : null; return t == null ? null : (Math.pow(1 + t / 100, 252) - 1) * 100; }
+function buscaCDI(de, forcar) {
+  const c = rend.cdi;
+  if (!forcar && c && c.de <= de && Date.now() - c.buscado < 3 * 3600e3) return Promise.resolve(c);
+  if (rend.buscando) return rend.buscando;
+  if (!navigator.onLine) return Promise.resolve(c);
+  const ini = c && c.de < de ? c.de : de, br = d => d.slice(8, 10) + '/' + d.slice(5, 7) + '/' + d.slice(0, 4);
+  rend.buscando = (async () => {
+    try {
+      const r = await fetch(CDI_URL + '&dataInicial=' + br(ini) + '&dataFinal=' + br(hoje()), { cache: 'no-store' });
+      if (!r.ok) throw new Error('BC ' + r.status);
+      const dias = {};
+      for (const x of await r.json()) {
+        const m = /^(\d{2})\/(\d{2})\/(\d{4})$/.exec(String(x.data)), v = parseFloat(String(x.valor).replace(',', '.'));
+        if (m && v >= 0 && v < 1) dias[m[3] + '-' + m[2] + '-' + m[1]] = v;
+      }
+      const ks = Object.keys(dias).sort();
+      if (!ks.length) throw new Error('CDI vazio');
+      rend.cdi = { de: ini, dias, ultimo: ks[ks.length - 1], buscado: Date.now() };
+      try { localStorage.setItem(CDI_KEY, JSON.stringify(rend.cdi)); } catch (_) {}
+    } catch (e) { console.warn('CDI', e); }
+    rend.buscando = null;
+    return rend.cdi;
+  })();
+  return rend.buscando;
+}
+function calculaRend(dono, nome, lista, cdi) {
+  // rendimento de cada mês (em reais), dia a dia: o saldo no fim do dia rende o CDI daquele dia útil
+  const ini = lista.find(e => e.pct > 0), meses = new Map();
+  if (!ini || !cdi || !cdi.ultimo) return meses;
+  const fl = new Map();
+  for (const it of saldoCx(dono, nome).itens) if (!it.auto) { const d = String(it.data); fl.set(d, (fl.get(d) || 0) + Math.round(it.valor * 100)); }
+  let cent = 0; for (const [d, v] of fl) if (d < ini.de) cent += v;
+  let saldo = cent / 100;
+  for (let d = ini.de; d <= cdi.ultimo; d = somaDias(d, 1)) {
+    saldo += (fl.get(d) || 0) / 100;
+    const t = cdi.dias[d], p = taxaEm(lista, d);
+    if (t == null || !(p > 0) || !(saldo > 0)) continue;
+    const y = saldo * (t / 100) * (p / 100);
+    saldo += y;
+    const m = d.slice(0, 7), a = meses.get(m) || { valor: 0, data: d };
+    a.valor += y; a.data = d; meses.set(m, a);
+  }
+  return meses;
+}
+function atualizaRend() {
+  clearTimeout(rend.timer);
+  rend.timer = setTimeout(async () => {
+    if (!rend.servidor || !rend.movOk || !bk.lancOk || !loaded || !cxLoaded || !navigator.onLine || !canWrite || acessoNegado) return;
+    const chaves = Object.keys(RENDE).filter(k => k.includes('|'));
+    if (!chaves.length) return;
+    const inicios = chaves.map(k => (listaRend(k).find(e => e.pct > 0) || {}).de).filter(Boolean).sort();
+    const cdi = inicios.length ? await buscaCDI(somaDias(inicios[0], -10)) : null;
+    const ops = []; let velho = false;
+    for (const k of chaves) {
+      const i = k.indexOf('|'), dono = k.slice(0, i), nome = k.slice(i + 1), lista = listaRend(k);
+      if (!lista.length || !(CAIXINHAS[dono] || []).includes(nome)) continue;
+      const precisa = lista.some(e => e.pct > 0);
+      if (precisa && !(cdi && cdi.ultimo)) continue;                    // sem CDI agora: não mexe em nada
+      const quer = precisa ? calculaRend(dono, nome, lista, cdi) : new Map(), mes0 = lista[0].de.slice(0, 7);
+      const ate = cdi && cdi.ultimo ? cdi.ultimo : '0000';
+      for (const [mes, a] of quer) {
+        const valor = Math.round(a.valor * 100) / 100, id = idRend(dono, nome, mes), atual = movs.get(id);
+        if (valor < 0.01) continue;
+        if (atual && Math.abs((Number(atual.valor) || 0) - valor) < 0.005 && atual.data === a.data) continue;
+        if (atual && String(atual.cdiAte || '') > ate) { velho = true; continue; }   // o outro celular já tem CDI mais novo
+        ops.push(['set', doc(fs, 'movimentos', id), { dono, caixinha: nome, tipo: 'Rendeu', valor, data: a.data, mes, nota: '', auto: true, cdiAte: ate, pessoa: '', criado: atual && atual.criado || Date.now() }]);
+      }
+      for (const m of movs.values()) {
+        if (!m.auto || m.dono !== dono || m.caixinha !== nome || String(m.mes) < mes0) continue;
+        const q = quer.get(m.mes), fica = m.id === idRend(dono, nome, m.mes) && q && Math.round(q.valor * 100) / 100 >= 0.01;
+        if (fica) continue;
+        if (precisa && m.id === idRend(dono, nome, m.mes) && (String(m.cdiAte || '') > ate || String(m.mes) > ate.slice(0, 7))) { velho = true; continue; }
+        ops.push(['del', doc(fs, 'movimentos', m.id)]);
+      }
+    }
+    if (velho && Date.now() - rend.forcou > 600e3) { rend.forcou = Date.now(); buscaCDI(somaDias(inicios[0] || hoje(), -10), true).then(() => atualizaRend()); }
+    if (!ops.length) return;
+    const agora = Date.now(); rend.escritas = rend.escritas.filter(t => agora - t < 600e3);
+    if (rend.escritas.length > 40) { console.warn('rendimento: escritas demais, parei'); return; }   // trava de segurança
+    rend.escritas.push(agora);
+    for (let j = 0; j < ops.length; j += 450) {
+      const b = writeBatch(fs);
+      for (const [t, ref, d] of ops.slice(j, j + 450)) { if (t === 'set') b.set(ref, d); else b.delete(ref); }
+      grava(b.commit());
+    }
+  }, 2500);
+}
+function linhaRend(V, nome) {
+  const lista = listaRend(V + '|' + nome), d0 = hoje(), p = taxaEm(lista, d0), prox = lista.find(e => e.de > d0);
+  let txt, bt = 'Mudar';
+  if (p > 0) {
+    const m = movs.get(idRend(V, nome, d0.slice(0, 7)));
+    txt = 'Rende ' + fmtPct(p) + '% do CDI' + (m ? ' · este mês + ' + brl.format(Number(m.valor) || 0) : '');
+  } else if (prox && prox.pct > 0) txt = 'Vai render ' + fmtPct(prox.pct) + '% do CDI a partir de ' + dm(prox.de);
+  else { txt = 'Rendimento automático desligado'; bt = 'Ligar'; }
+  return `<div class="cxrend"><span>${esc(txt)}</span>${canWrite ? `<button type="button" class="lnk" data-acao="rendmudar">${bt}</button>` : ''}</div>`;
+}
+function abreEditorRend(V, nome) {
+  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+  const k = V + '|' + nome, p = taxaEm(listaRend(k), hoje());
+  rend.ed = { k, modo: p === 0 || p === 100 ? '100' : 'outro', pct: p > 0 && p !== 100 ? fmtPct(p) : '', de: hoje() };
+  renderCaixinhas(true);
+  if (!rend.cdi) buscaCDI(somaDias(hoje(), -10)).then(() => agenda('caixinhas'));
+}
+function editorRend() {
+  const e = rend.ed, a = cdiAnual();
+  return `<div class="cxrend rended"><p class="lbl">Rendimento automático</p>` +
+    `<div class="chips" role="group" aria-label="Rendimento">${[['0', 'Não rende'], ['100', '100% do CDI'], ['outro', 'Outro %']].map(([v, t]) => `<button type="button" data-rendp="${v}" aria-pressed="${e.modo === v}">${t}</button>`).join('')}</div>` +
+    (e.modo === 'outro' ? `<label class="money rendpct"><button type="button" class="vin" id="rendpct" value="${esc(e.pct)}" data-ph="100" data-ok="Salvar" aria-label="Porcentagem do CDI"></button><span>% do CDI</span></label>` : '') +
+    `<div class="two"><label>A partir de<input type="date" id="renddata" value="${esc(e.de)}"></label></div>` +
+    `<p class="nota">Use o mesmo % que o banco paga. O app pega o CDI de cada dia útil no Banco Central${a ? ' (hoje ' + fmtPct(Math.round(a * 100) / 100) + '% ao ano)' : ''} e lança aqui um "Rendeu" por mês, que vai crescendo dia a dia. É o rendimento antes do imposto de renda, que o banco só desconta quando você resgata.</p>` +
+    `<div class="actions"><button class="primary" type="button" data-acao="rendsalvar">Salvar</button><button type="button" data-acao="rendcancelar">Cancelar</button></div></div>`;
+}
+function salvaRend() {
+  const e = rend.ed; if (!e) return;
+  if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
+  const pct = e.modo === '0' ? 0 : e.modo === '100' ? 100 : num(e.pct);
+  if (!(pct >= 0) || pct > 300 || (e.modo === 'outro' && !(pct > 0))) { toast('Digite quantos % do CDI o banco paga.'); if (e.modo === 'outro') ativaValor($('rendpct')); return; }
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(e.de)) { toast('Escolha a data.'); return; }
+  const antes = listaRend(e.k).filter(x => x.de < e.de);
+  if (!antes.length && pct === 0 && !listaRend(e.k).length) { rend.ed = null; renderCaixinhas(true); return; }
+  const nova = taxaEm(antes, e.de) === pct && antes.length ? antes : antes.concat({ de: e.de, pct: Math.round(pct * 100) / 100 });
+  grava(setDoc(doc(fs, 'config', 'rendimentos'), { itens: { ...RENDE, [e.k]: nova } }));
+  const nome = e.k.slice(e.k.indexOf('|') + 1), quando = e.de === hoje() ? 'a partir de hoje' : 'a partir de ' + dm(e.de);
+  toast(pct > 0 ? nome + ' rende ' + fmtPct(pct) + '% do CDI ' + quando : nome + ' não rende ' + quando);
+  rend.ed = null; renderCaixinhas(true);
+}
+
 /* ---------- desfazer (alguns segundos depois de excluir) ---------- */
 let desfazT = 0, desfazFn = null;
 function ofereceDesfazer(texto, fn) {
@@ -1362,7 +1530,7 @@ const bk = { indice: null, servidor: false, lancOk: false, feita: '', timer: 0, 
 function dadosAtuais() {
   return { v: 1, quando: Date.now(), lancamentos: [...rows.values()], movimentos: [...movs.values()],
     orcamentos: [...orcDocs].map(([id, d]) => ({ id, ...d })),
-    config: { listas: listasDoc, divisao, caixinhas: CAIXINHAS } };
+    config: { listas: listasDoc, divisao, caixinhas: CAIXINHAS, rendimentos: RENDE } };
 }
 function salvaCopia(id, motivo) {
   const d = dadosAtuais(), txt = JSON.stringify(d), partes = Math.max(1, Math.ceil(txt.length / BK_PARTE));
@@ -1379,7 +1547,7 @@ function talvezCopia() {
   clearTimeout(bk.timer);
   bk.timer = setTimeout(() => {
     const id = 'bk-' + hoje();
-    if (bk.feita === id || !bk.servidor || !bk.lancOk || !loaded || !orcLoaded || !cxLoaded || !listasDoc || !navigator.onLine || !canWrite || acessoNegado || !rows.size) return;
+    if (bk.feita === id || !bk.servidor || !bk.lancOk || !rend.movOk || !loaded || !orcLoaded || !cxLoaded || !listasDoc || !navigator.onLine || !canWrite || acessoNegado || !rows.size) return;
     bk.feita = id;
     if (!((bk.indice && bk.indice.lista) || []).some(x => x.id === id)) salvaCopia(id, 'automática');
   }, 4000);
@@ -1433,6 +1601,7 @@ async function restaurarCopia(item) {
   if (c.listas) ops.push(['set', doc(fs, 'config', 'listas'), c.listas]);
   if (c.divisao) ops.push(['set', doc(fs, 'config', 'divisao'), c.divisao]);
   if (c.caixinhas) ops.push(['set', doc(fs, 'config', 'caixinhas'), c.caixinhas]);
+  if (c.rendimentos) ops.push(['set', doc(fs, 'config', 'rendimentos'), { itens: c.rendimentos }]);
   for (let i = 0; i < ops.length; i += 450) {
     const b = writeBatch(fs);
     for (const [k, ref, x] of ops.slice(i, i + 450)) { if (k === 'set') b.set(ref, x); else b.delete(ref); }
@@ -1441,7 +1610,7 @@ async function restaurarCopia(item) {
   bk.conf = null; renderCopias();
   toast('Cópia de ' + quandoTxt(item.quando) + ' restaurada. A situação anterior ficou guardada como cópia.');
 }
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') talvezCopia(); });   // app que ficou aberto de um dia para o outro
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') { talvezCopia(); atualizaRend(); } });   // app que ficou aberto de um dia para o outro
 $('bkver').addEventListener('click', () => { bk.aberta = !bk.aberta; bk.conf = null; renderCopias(); });
 $('bklista').addEventListener('click', e => {
   const b = e.target.closest('button[data-bk]'); if (!b) return;
