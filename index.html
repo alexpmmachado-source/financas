@@ -724,7 +724,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=97"></script>
+<script type="module" src="./app.js?v=98"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -1070,6 +1070,10 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 .atual.girando svg{animation:giraAtual .8s linear infinite}
 @keyframes giraAtual{to{transform:rotate(360deg)}}
 @media (hover:hover) and (pointer:fine){.atual:hover{opacity:1;background:rgba(255,255,255,.18)}}
+</style>
+<style>
+/* lista de uma pessoa: lançamento dividido mostra o valor cheio riscado e a parte dela (v98) */
+.list .val b s{display:block;font-size:12px;font-weight:400;color:var(--mut);text-align:right;line-height:1.2}
 </style>
 </body>
 </html>

@@ -385,7 +385,10 @@ function renderLista() {
   $('ltitle').textContent = amplo && state.bescopo === 'tudo' ? 'Todos os lançamentos' : 'Lançamentos do mês';
   if (amplo) $('bescopo').innerHTML = segHTML(['Este mês', 'Todos os meses'], state.bescopo === 'tudo' ? 'Todos os meses' : 'Este mês');
   let list = amplo && state.bescopo === 'tudo' ? [...rows.values()] : doMes();
-  if (filtroV !== 'Todos') list = list.filter(r => r.aba === filtroV);
+  // Lista de uma pessoa: o que está na lista dela e também o que ela divide (Os dois) ou paga (quem = ela) nas outras listas
+  const P = filtroV === 'Alex' || filtroV === 'Mari' ? filtroV : null;
+  const parteDe = r => !P || r.aba === P ? 1 : partePessoa(r, P);
+  if (filtroV !== 'Todos') list = list.filter(r => r.aba === filtroV || (P && parteDe(r) > 0));
   if (buscando) list = list.filter(r => { const t = textoBusca(r); return termos.every(x => t.includes(x)); });
   baseFiltro = list; list = aplicaFiltros(list);
   const o = state.ordem || { c: 'data', d: -1 };
@@ -393,9 +396,9 @@ function renderLista() {
   list.sort(o.c === 'valor' ? (a, b) => o.d * ((Number(a.valor) || 0) - (Number(b.valor) || 0)) || cmp(b.data, a.data)
     : CHAVE ? (a, b) => o.d * COL.compare(CHAVE(a), CHAVE(b)) || cmp(b.data, a.data)
     : (a, b) => o.d * (cmp(a.data, b.data) || (a.criado || 0) - (b.criado || 0)));
-  const gastosTela = list.filter(ehGasto).reduce((s, r) => s + (Number(r.valor) || 0), 0);
+  const gastosTela = list.filter(ehGasto).reduce((s, r) => s + (Number(r.valor) || 0) * parteDe(r), 0);
   if (amplo) {
-    const gastos = list.filter(ehGasto).reduce((s, r) => s + (Number(r.valor) || 0), 0);
+    const gastos = list.filter(ehGasto).reduce((s, r) => s + (Number(r.valor) || 0) * parteDe(r), 0);
     $('cnt').textContent = list.length ? list.length + (list.length === 1 ? ' resultado' : ' resultados') + (gastos ? ' · ' + brl.format(gastos) + ' em gastos' : '') : '';
     $('vazio').textContent = state.bescopo === 'tudo' ? 'Nada encontrado.' : 'Nada encontrado neste mês. Tente em "Todos os meses".';
   } else {
@@ -419,7 +422,10 @@ function renderLista() {
       `<span class="mid"><b>${esc(tit)}</b><span>${esc(sub)}</span></span>` +
       `<span class="dk c-cat">${r.categoria ? esc(r.categoria) : '<i class="semcat">—</i>'}</span><span class="dk c-nota">${esc([r.nota, r.parcelas > 1 ? 'parcela ' + r.parcela + '/' + r.parcelas : ''].filter(Boolean).join(' · '))}</span>` +
       `<span class="dk c-aba">${esc(r.aba || '')}</span><span class="dk c-quem">${esc(r.quem || '')}</span>` +
-      `<span class="val"><b class="${mais ? 'mais' : ''}">${mais ? '+ ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b>` +
+      `<span class="val"><b class="${mais ? 'mais' : ''}">${(() => {   // parte de quem está sendo visto: valor cheio riscado e, embaixo, a parte (como na fatura)
+        const v = Number(r.valor) || 0, k = parteDe(r);
+        return k < 1 ? `<s>${esc(brl.format(v))}</s>${esc(brl.format(v * k))}` : (mais ? '+ ' : '') + esc(brl.format(v));
+      })()}</b>` +
       `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span></button>` +
       (aberto ? acoesLanc(r) : '') + `</li>`;
   }).join('') + (total > LIM ? `<li class="lmais">Mostrando ${LIM} de ${total}. Use a busca ou os filtros para ver menos.</li>` : '');
@@ -445,6 +451,12 @@ function autoriaLinhas(r) {   // texto do balão que aparece ao passar o mouse n
   const l = [(a.nome ? 'Lançado por ' + a.nome : 'Lançado') + em(a.quando)];
   if (a.edit) l.push('Editado por ' + (a.edit.nome || '—') + em(a.edit.quando));
   return l;
+}
+function partePessoa(r, P) {   // quanto de um lançamento de outra lista é de P: Os dois = a % da categoria; quem = P = tudo
+  const q = r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
+  if (q === P) return 1;
+  if (q !== 'Os dois' || r.aba === P) return 0;
+  return share(P, r.categoria, r.mes);
 }
 function acoesLanc(r) {
   const irmas = r.grupo ? [...rows.values()].filter(x => x.grupo === r.grupo).length : 0, id = esc(r.id);
