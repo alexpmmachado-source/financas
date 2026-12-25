@@ -59,7 +59,7 @@ h1,h2{margin:0;line-height:1.1}
     <p class="total"><span class="slbl">Saldo</span><span class="stog" id="stog" role="group" aria-label="Saldo de quem"></span></p>
     <div class="sum" id="sum"><div><span>Em conta</span><b>0,00</b></div><div><span>Faturas</span><b>0,00</b></div><div><span>Nas caixinhas</span><b>0,00</b></div></div>
     <p class="status" id="status">Carregando lançamentos…</p>
-    <nav class="tabs" aria-label="Seções"><a href="#lancar" id="t-lancar" aria-current="page">Lançar</a><a href="#cartoes" id="t-cartoes">Cartões</a><a href="#orcamento" id="t-orcamento">Orçamento</a><a href="#caixinhas" id="t-caixinhas">Caixinhas</a></nav>
+    <nav class="tabs" id="tabs" aria-label="Seções"><a href="#lancar" id="t-lancar" aria-current="page">Lançar</a><a href="#cartoes" id="t-cartoes">Cartões</a><a href="#orcamento" id="t-orcamento">Orçamento</a><a href="#caixinhas" id="t-caixinhas">Caixinhas</a><span class="tabind" id="tabind" aria-hidden="true"><span>Lançar</span><span>Cartões</span><span>Orçamento</span><span>Caixinhas</span></span></nav>
   </div>
 </header>
 
@@ -716,7 +716,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=85"></script>
+<script type="module" src="./app.js?v=86"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -944,6 +944,18 @@ body.arrastando{-webkit-user-select:none;user-select:none;cursor:grabbing}
 }
 @keyframes sobe{from{transform:translateY(24px);opacity:0}to{transform:none;opacity:1}}
 @media (prefers-reduced-motion:reduce){.fpop{animation:none}}
+</style>
+<style>
+/* troca de tela: destaque da aba que desliza e telas que seguem o dedo */
+.tabs{position:relative}
+/* o destaque é uma camada por cima com os mesmos nomes em azul, recortada no formato do destaque: o texto fica nítido, branco fora e azul dentro */
+.tabind{position:absolute;inset:0;z-index:1;display:flex;gap:4px;padding:4px;pointer-events:none;background:light-dark(#fff,#0a84ff);-webkit-clip-path:inset(4px 100% 4px 0 round 9px);clip-path:inset(4px 100% 4px 0 round 9px)}
+.tabind span{flex:1 1 auto;min-height:42px;display:grid;place-items:center;text-align:center;padding:0 4px;white-space:nowrap;font-weight:700;font-size:clamp(11.5px,3.3vw,14px);letter-spacing:-.01em;color:light-dark(#002060,#fff)}
+.tabs:not(.pronta) .tabind{display:none}
+.tabs.pronta a,.tabs.pronta a[aria-current=page]{background:transparent;color:#fff}
+@media (max-width:959px){main.wrap{touch-action:pan-y pinch-zoom}}
+body.swipando{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+body.swipando button:active,body.swipando .tabs a:active{transform:none}
 </style>
 </body>
 </html>

@@ -1168,15 +1168,149 @@ function salvarOrc() {
 
 /* ---------- views ---------- */
 const abaAtual = () => ({ '#faturas': 'cartoes', '#cartoes': 'cartoes', '#orcamento': 'orcamento', '#caixinhas': 'caixinhas' })[location.hash] || 'lancar';
-function renderView() {
-  const v = abaAtual();
-  for (const k of ['lancar', 'cartoes', 'orcamento', 'caixinhas']) { $('v-' + k).hidden = v !== k; $('t-' + k).setAttribute('aria-current', v === k ? 'page' : 'false'); }
-  if (v === 'lancar' && sujo.delete('lista')) renderLista();
-  if (v === 'cartoes') { sujo.delete('faturas'); renderFaturas(); }
-  if (v === 'orcamento') { sujo.delete('orcamento'); renderOrcamento(); }
-  if (v === 'caixinhas') { sujo.delete('caixinhas'); renderCaixinhas(true); }
+const ORDEM = ['lancar', 'cartoes', 'orcamento', 'caixinhas'];
+const tr = { ocupado: false, ind: 0, sw: null, semClique: 0 };
+const MOVE_OK = !matchMedia('(prefers-reduced-motion: reduce)').matches, CELULAR = matchMedia('(max-width: 959px)');
+const CHAVE_ABA = { lancar: 'lista', cartoes: 'faturas', orcamento: 'orcamento', caixinhas: 'caixinhas' };
+function desenhaAba(v, soSeMudou) {   // conteúdo da tela; soSeMudou: já estava desenhada, só desenha de novo se algo mudou
+  if (v === 'lancar') { if (sujo.delete('lista')) renderLista(); return; }
+  if (soSeMudou && !sujo.has(CHAVE_ABA[v])) return;
+  sujo.delete(CHAVE_ABA[v]);
+  if (v === 'cartoes') renderFaturas(); else if (v === 'orcamento') renderOrcamento(); else renderCaixinhas(true);
 }
-addEventListener('hashchange', renderView);
+function renderView(jaDesenhada) {
+  const v = abaAtual();
+  if (!tr.ocupado) {   // no meio de um arrasto as duas telas ficam à mostra: quem decide é o fim do gesto
+    for (const k of ORDEM) { $('v-' + k).hidden = v !== k; $('t-' + k).setAttribute('aria-current', v === k ? 'page' : 'false'); }
+    if (!tr.ind) indicadorEm(ORDEM.indexOf(v));
+  }
+  desenhaAba(v, jaDesenhada === true);
+}
+addEventListener('hashchange', () => renderView());
+
+/* ---------- troca de tela: arrastar para o lado (a tela segue o dedo) ou tocar na aba; o destaque da aba desliza junto ---------- */
+const saiDe = t => 1 - Math.pow(1 - t, 3);
+function tween(dur, f, fim) {
+  const t0 = performance.now(); let id = 0;
+  const q = now => { const t = Math.min(1, (now - t0) / dur); f(saiDe(t)); if (t < 1) id = requestAnimationFrame(q); else { id = 0; if (fim) fim(); } };
+  id = requestAnimationFrame(q);
+  return () => { if (id) cancelAnimationFrame(id); id = 0; };
+}
+const medeAbas = () => ORDEM.map(v => { const a = $('t-' + v); return { a, x: a.offsetLeft, w: a.offsetWidth }; });
+function indicadorEm(p, abas = medeAbas()) {   // p: posição na ordem das abas (0 = Lançar … 1.5 = entre Cartões e Orçamento)
+  p = Math.max(0, Math.min(ORDEM.length - 1, p));
+  const i = Math.min(ORDEM.length - 2, Math.floor(p)), t = p - i, A = abas[i], B = abas[i + 1];
+  const x = A.x + (B.x - A.x) * t, w = A.w + (B.w - A.w) * t, nav = $('tabs');
+  if (!w) return;
+  const c = `inset(4px ${(nav.clientWidth - x - w).toFixed(2)}px 4px ${x.toFixed(2)}px round 9px)`, st = $('tabind').style;
+  st.clipPath = c; st.webkitClipPath = c;
+  nav.classList.add('pronta');
+}
+new ResizeObserver(() => { if (!tr.ind && !tr.sw) indicadorEm(ORDEM.indexOf(abaAtual())); }).observe($('tabs'));
+
+function trocaAba(nv) {   // toque na aba
+  const de = abaAtual(); if (nv === de || tr.ocupado) return;
+  const i = ORDEM.indexOf(de), j = ORDEM.indexOf(nv);
+  history.replaceState(null, '', '#' + nv);   // sem criar histórico: o gesto de voltar do iPhone não fica trocando de tela
+  fechaTeclado();
+  if (tr.ind) tr.ind();
+  tr.ind = MOVE_OK ? tween(300, k => indicadorEm(i + (j - i) * k), () => { tr.ind = 0; indicadorEm(j); }) : 0;
+  renderView();
+  if (MOVE_OK) $('v-' + nv).animate([{ transform: `translate3d(${(j > i ? 1 : -1) * 40}px,0,0)`, opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 280, easing: 'cubic-bezier(.22,.8,.3,1)' });
+}
+$('tabs').addEventListener('click', e => {
+  const a = e.target.closest('a[href^="#"]'); if (!a) return;
+  e.preventDefault();
+  const v = a.id.slice(2); if (ORDEM.includes(v)) trocaAba(v);
+});
+
+/* arrastar: só no celular, com o dedo, começando dentro da tela aberta e fora de campos, filtros e janelas */
+const SW_FORA = 'input,textarea,select,[contenteditable],.filtros,.fpop';
+const janelaAberta = () => document.body.classList.contains('com-filtro') || !!document.querySelector('.ed:not([hidden]),.pick:not([hidden]),.login:not([hidden]),.conta:not([hidden]),#hud:not([hidden])');
+document.addEventListener('pointerdown', e => {
+  if (e.pointerType !== 'touch' || !e.isPrimary || !CELULAR.matches || tr.sw || tr.ocupado || arr) return;
+  const main = e.target.closest('main.wrap');
+  if (!main || main.id !== 'v-' + abaAtual() || e.target.closest(SW_FORA) || janelaAberta()) return;
+  tr.sw = { id: e.pointerId, x0: e.clientX, y0: e.clientY, dx: 0, ativo: false, pts: [[e.timeStamp, e.clientX]] };
+}, true);
+addEventListener('pointermove', e => {
+  const s = tr.sw; if (!s || e.pointerId !== s.id) return;
+  if (arr) { soltaSwipe(null); return; }   // virou o arrasto de categoria do Orçamento
+  const dx = e.clientX - s.x0, dy = e.clientY - s.y0;
+  if (!s.ativo) {
+    if (Math.abs(dx) < 10 && Math.abs(dy) < 10) return;
+    if (Math.abs(dx) < Math.abs(dy) * 1.2) { tr.sw = null; return; }   // mais para cima/baixo: é rolagem
+    comecaSwipe(s); s.ox = dx;   // conta a partir daqui: a tela não dá um salto ao começar
+  }
+  s.pts.push([e.timeStamp, e.clientX]); if (s.pts.length > 8) s.pts.shift();
+  moveSwipe(s, dx - s.ox);
+}, { passive: true });
+addEventListener('pointerup', e => { if (tr.sw && e.pointerId === tr.sw.id) soltaSwipe(e); });
+addEventListener('pointercancel', e => { if (tr.sw && e.pointerId === tr.sw.id) soltaSwipe(null); });
+document.addEventListener('touchmove', e => { if (tr.sw && tr.sw.ativo) e.preventDefault(); }, { passive: false });   // arrastando para o lado: a página não rola
+document.addEventListener('click', e => { if (performance.now() < tr.semClique) { e.preventDefault(); e.stopPropagation(); } }, true);
+
+function comecaSwipe(s) {
+  s.ativo = true; tr.ocupado = true;
+  if (tr.ind) { tr.ind(); tr.ind = 0; }
+  s.de = abaAtual(); s.i = ORDEM.indexOf(s.de); s.cur = $('v-' + s.de);
+  s.W = document.documentElement.clientWidth;
+  s.topDoc = s.cur.getBoundingClientRect().top + scrollY;
+  s.topo = Math.max(s.topDoc, scrollY);   // a tela que entra começa do topo dela: no topo da tela se a página já desceu
+  s.abas = medeAbas(); s.dir = 0; s.nb = null;
+  s.cur.style.willChange = 'transform';
+  document.body.classList.add('swipando');
+}
+const limpaTela = el => { for (const k of ['position', 'top', 'left', 'right', 'transform', 'willChange', 'zIndex']) el.style[k] = ''; };
+function vizinha(s, dir) {   // põe a tela do lado pronta para entrar
+  if (s.nb) { limpaTela(s.nb); s.nb.hidden = true; s.nb = null; }
+  s.dir = dir; const j = s.i + dir;
+  if (j < 0 || j >= ORDEM.length) return;
+  const v = ORDEM[j], el = $('v-' + v);
+  Object.assign(el.style, { position: 'absolute', top: s.topo + 'px', left: '0', right: '0', willChange: 'transform', transform: `translate3d(${s.dir * s.W}px,0,0)` });
+  el.hidden = false;
+  desenhaAba(v);
+  s.nb = el; s.nv = v;
+}
+function poeSwipe(s, dx) {
+  s.cur.style.transform = `translate3d(${dx.toFixed(1)}px,0,0)`;
+  if (s.nb) s.nb.style.transform = `translate3d(${(dx + s.dir * s.W).toFixed(1)}px,0,0)`;
+  indicadorEm(s.i - dx / s.W, s.abas);
+}
+function moveSwipe(s, dx) {
+  const dir = dx < 0 ? 1 : -1;
+  if (dir !== s.dir) vizinha(s, dir);
+  if (!s.nb) dx = Math.sign(dx) * (1 - 1 / (Math.abs(dx) * 0.55 / s.W + 1)) * s.W;   // não tem tela desse lado: resiste, como elástico
+  s.dx = dx; poeSwipe(s, dx);
+}
+function soltaSwipe(e) {
+  const s = tr.sw; tr.sw = null;
+  if (!s || !s.ativo) return;
+  tr.semClique = performance.now() + 400;
+  let v = 0;   // velocidade nos últimos ~100 ms (px/ms)
+  const fimP = s.pts[s.pts.length - 1], iniP = s.pts.find(p => fimP[0] - p[0] <= 100) || fimP;
+  if (fimP[0] > iniP[0]) v = (fimP[1] - iniP[1]) / (fimP[0] - iniP[0]);
+  const vai = !!e && !!s.nb && (Math.abs(s.dx) > s.W * 0.3 || (Math.abs(v) > 0.3 && Math.sign(v) === Math.sign(s.dx) && Math.abs(s.dx) > 24));
+  const alvo = vai ? -s.dir * s.W : 0, de = s.dx, resto = Math.abs(alvo - de);
+  let dur = Math.max(160, Math.min(360, resto / s.W * 420));
+  if (vai && Math.abs(v) > 0.6) dur = Math.max(140, Math.min(dur, resto / Math.abs(v) * 1.5));
+  const fim = () => vai ? concluiSwipe(s) : desfazSwipe(s);
+  if (!resto) { fim(); return; }
+  tween(dur, k => poeSwipe(s, de + (alvo - de) * k), fim);
+}
+function encerra() { document.body.classList.remove('swipando'); tr.ocupado = false; }
+function desfazSwipe(s) {
+  limpaTela(s.cur); if (s.nb) { limpaTela(s.nb); s.nb.hidden = true; }
+  encerra(); indicadorEm(s.i);
+}
+function concluiSwipe(s) {
+  const telaY = s.topo - scrollY;   // onde o topo da tela nova está agora, para ela não pular depois
+  limpaTela(s.cur); limpaTela(s.nb);
+  history.replaceState(null, '', '#' + s.nv);
+  encerra(); fechaTeclado();
+  renderView(true);
+  scrollTo(0, Math.max(0, s.topDoc - telaY));
+}
 /* Desenho agendado: várias mudanças no mesmo instante viram um desenho só, e as abas escondidas
    ficam marcadas para desenhar quando forem abertas. */
 const sujo = new Set(['lista', 'faturas', 'orcamento', 'caixinhas']);
