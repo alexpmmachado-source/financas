@@ -383,7 +383,7 @@ function renderLista() {
   if (buscando) list = list.filter(r => { const t = textoBusca(r); return termos.every(x => t.includes(x)); });
   baseFiltro = list; list = aplicaFiltros(list);
   const o = state.ordem || { c: 'data', d: -1 };
-  const CHAVE = { categoria: r => r.categoria || '\uffff', nota: r => r.nota || '', aba: r => r.aba || '', quem: r => r.quem || '', pagamento: r => r.pagamento || '', por: r => autoria(r).nome || '\uffff' }[o.c];
+  const CHAVE = { categoria: r => r.categoria || '\uffff', nota: r => r.nota || '', aba: r => r.aba || '', quem: r => r.quem || '', pagamento: r => r.pagamento || '' }[o.c];
   list.sort(o.c === 'valor' ? (a, b) => o.d * ((Number(a.valor) || 0) - (Number(b.valor) || 0)) || cmp(b.data, a.data)
     : CHAVE ? (a, b) => o.d * COL.compare(CHAVE(a), CHAVE(b)) || cmp(b.data, a.data)
     : (a, b) => o.d * (cmp(a.data, b.data) || (a.criado || 0) - (b.criado || 0)));
@@ -399,7 +399,7 @@ function renderLista() {
   $('vazio').hidden = !(loaded && list.length === 0);
   const LIM = 200, total = list.length;
   if (total > LIM) list = list.slice(0, LIM);
-  const COLS = [['data', 'Data'], ['categoria', 'Categoria'], ['nota', 'Anotação'], ['aba', 'Lista'], ['quem', 'Quem'], ['pagamento', 'Pagamento'], ['valor', 'Valor'], ['por', 'Lançou']];
+  const COLS = [['data', 'Data'], ['categoria', 'Categoria'], ['nota', 'Anotação'], ['aba', 'Lista'], ['quem', 'Quem'], ['pagamento', 'Pagamento'], ['valor', 'Valor']];
   const FF = state.filt, filtCol = { data: !!(FF.de || FF.ate), categoria: !!FF.categoria, quem: !!FF.quem, pagamento: !!FF.pagamento, valor: !!(FF.vmin || FF.vmax) };
   const cab = list.length ? `<li class="lhead">${COLS.map(([c, t]) => `<button type="button" data-ord="${c}" class="${o.c === c ? 'on' : ''}${filtCol[c] ? ' filt' : ''}">${t}${o.c === c ? (o.d < 0 ? ' ↓' : ' ↑') : ''}</button>`).join('')}</li>` : '';
   $('lista').innerHTML = cab + list.map(r => {
@@ -414,7 +414,7 @@ function renderLista() {
       `<span class="dk c-cat">${r.categoria ? esc(r.categoria) : '<i class="semcat">—</i>'}</span><span class="dk c-nota">${esc([r.nota, r.parcelas > 1 ? 'parcela ' + r.parcela + '/' + r.parcelas : ''].filter(Boolean).join(' · '))}</span>` +
       `<span class="dk c-aba">${esc(r.aba || '')}</span><span class="dk c-quem">${esc(r.quem || '')}</span>` +
       `<span class="val"><b class="${mais ? 'mais' : ''}">${mais ? '+ ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b>` +
-      `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span>${autoriaCel(r)}</button>` +
+      `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span></button>` +
       (aberto ? acoesLanc(r) : '') + `</li>`;
   }).join('') + (total > LIM ? `<li class="lmais">Mostrando ${LIM} de ${total}. Use a busca ou os filtros para ver menos.</li>` : '');
   renderFiltros();   // por último: o painel aberto se posiciona com a tela já montada
@@ -432,26 +432,47 @@ function autoria(r) {
   if (r.origem === 'planilha') return { tipo: 'planilha', nome: 'Planilha' };
   return { nome: r.por || r.pessoa || '', quando: r.criado, edit: r.editPor ? { nome: r.editPor, quando: r.editEm } : null };
 }
-function autoriaCel(r) {   // coluna "Lançou" da tabela (computador): só o nome; o resto aparece ao parar o mouse ou abrir o lançamento
-  const a = autoria(r), nome = a.tipo === 'auto' ? 'Auto' : !a.tipo && a.nome ? esc(a.nome) : '<i>—</i>';
-  return `<span class="dk c-por" title="${esc(autoriaFrase(r))}">${nome}${a.edit ? '<i class="ced"> ✎</i>' : ''}</span>`;
-}
-function autoriaFrase(r) {   // linha das ações ao abrir um lançamento (computador)
-  const a = autoria(r);
-  if (a.tipo === 'planilha') return 'Veio da planilha';
-  if (a.tipo === 'auto') return 'Lançado automaticamente' + (a.quando ? ' em ' + autorQuando(a.quando, true) : '');
-  let t = a.nome ? 'Lançado por ' + a.nome + (a.quando ? ' em ' + autorQuando(a.quando, true) : '') : (a.quando ? 'Lançado em ' + autorQuando(a.quando, true) : '');
-  if (a.edit) t += (t ? ' · ' : '') + 'editado por ' + (a.edit.nome || '—') + (a.edit.quando ? ' em ' + autorQuando(a.edit.quando, true) : '');
-  return t;
+function autoriaLinhas(r) {   // texto do balão que aparece ao passar o mouse num lançamento (computador)
+  const a = autoria(r), em = t => t ? ' em ' + autorQuando(t, true) : '';
+  if (a.tipo === 'planilha') return ['Veio da planilha'];
+  if (a.tipo === 'auto') return ['Lançado automaticamente' + em(a.quando)];
+  const l = [(a.nome ? 'Lançado por ' + a.nome : 'Lançado') + em(a.quando)];
+  if (a.edit) l.push('Editado por ' + (a.edit.nome || '—') + em(a.edit.quando));
+  return l;
 }
 function acoesLanc(r) {
   const irmas = r.grupo ? [...rows.values()].filter(x => x.grupo === r.grupo).length : 0, id = esc(r.id);
   if (state.selDel && irmas > 1) return `<div class="lacoes"><button type="button" class="lex conf" data-acao="excluir" data-id="${id}">Só esta parcela</button>` +
     `<button type="button" class="lex conf" data-acao="excluirtodas" data-id="${id}">Todas as ${irmas} parcelas</button></div>`;
-  const frase = autoriaFrase(r);
-  return `<div class="lacoes">${frase ? `<span class="lpor">${esc(frase)}</span>` : ''}<button type="button" class="led" data-acao="editar" data-id="${id}">Editar</button>` +
+  return `<div class="lacoes"><button type="button" class="led" data-acao="editar" data-id="${id}">Editar</button>` +
     `<button type="button" class="lex${state.selDel ? ' conf' : ''}" data-acao="excluir" data-id="${id}">${state.selDel ? 'Toque de novo para excluir' : 'Excluir'}</button></div>`;
 }
+/* balão de quem lançou: aparece ao parar o mouse sobre um lançamento e some ao tirar */
+const MOUSE = matchMedia('(hover: hover) and (pointer: fine)');
+let balaoT = 0, balaoRow = null;
+function escondeBalao() { clearTimeout(balaoT); balaoT = 0; balaoRow = null; $('balao').hidden = true; }
+function mostraBalao(btn, x) {
+  const r = rows.get(btn.dataset.id), el = $('balao'); if (!r || !btn.isConnected) return;
+  el.innerHTML = autoriaLinhas(r).map(t => `<span>${esc(t)}</span>`).join('');
+  el.hidden = false;
+  const b = btn.getBoundingClientRect(), w = el.offsetWidth, h = el.offsetHeight, m = 8;
+  const left = Math.max(m, Math.min(innerWidth - w - m, x - w / 2)), cima = b.top - h - 8 >= m;
+  el.style.left = left + 'px'; el.style.top = (cima ? b.top - h - 8 : b.bottom + 8) + 'px';
+  el.classList.toggle('baixo', !cima); el.style.setProperty('--sx', Math.max(12, Math.min(w - 12, x - left)) + 'px');
+}
+$('lista').addEventListener('pointermove', e => {
+  if (e.pointerType !== 'mouse' || !MOUSE.matches) return;
+  const btn = e.target.closest('button.lrow');
+  if (btn !== balaoRow) {
+    escondeBalao();
+    if (!btn) return;
+    balaoRow = btn; const x = e.clientX;
+    balaoT = setTimeout(() => { if (balaoRow === btn) mostraBalao(btn, x); }, 350);
+  }
+});
+$('lista').addEventListener('pointerleave', escondeBalao);
+$('lista').addEventListener('pointerdown', escondeBalao);
+addEventListener('scroll', () => { if (balaoRow) escondeBalao(); }, { passive: true, capture: true });
 function limpaBusca() { state.busca = ''; $('busca').value = ''; state.sel = null; state.selDel = false; renderLista(); }
 $('busca').addEventListener('input', e => { state.busca = e.target.value; state.sel = null; state.selDel = false; renderLista(); });
 $('busca').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); e.target.blur(); } else if (e.key === 'Escape') { e.stopPropagation(); limpaBusca(); } });

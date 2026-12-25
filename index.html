@@ -539,6 +539,7 @@ button.pbtn:disabled{cursor:default;opacity:1}
 .pick p{margin:0;color:var(--mut)}
 .pick button{min-height:52px;border-radius:14px;border:0;font-size:18px;font-weight:700;color:#14161a}
 </style>
+<div class="balao" id="balao" role="tooltip" hidden></div>
 <div class="toast" id="toast" role="status" aria-live="polite"></div>
 <div class="teclado" id="teclado" hidden role="group" aria-label="Teclado numérico">
   <div class="tgrid">
@@ -716,7 +717,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=87"></script>
+<script type="module" src="./app.js?v=88"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -958,19 +959,13 @@ body.swipando{-webkit-user-select:none;user-select:none;-webkit-touch-callout:no
 body.swipando button:active,body.swipando .tabs a:active{transform:none}
 </style>
 <style>
-/* quem lançou: só no computador (coluna na tabela larga e frase ao abrir o lançamento) */
-.lpor,.list .lrow .c-por,.lhead button[data-ord=por]{display:none}
-@media (min-width:960px){
-  .list .lacoes .lpor{display:block;flex:1 1 auto;align-self:center;margin-right:auto;font-size:13px;color:var(--mut);text-align:left}
-}
-@media (min-width:1400px){
-  .list{--lcols:66px 140px minmax(0,1fr) 54px 70px 112px 100px 54px}
-  .list .lrow .c-por{display:block;order:3;grid-column:8;color:var(--mut)}
-  .list .lrow .c-por i{font-style:normal}
-  .list .lrow .c-por .ced{color:light-dark(var(--navy),#8fb0ff)}
-  .lhead button[data-ord=por]{display:block;text-align:left}
-  .lhead button[data-ord=valor]{text-align:right}
-}
+/* balão de quem lançou (só com mouse) */
+.balao{position:fixed;z-index:50;max-width:340px;padding:7px 11px;border-radius:9px;background:light-dark(#14161a,#3a3a3c);color:#fff;font-size:13px;line-height:1.4;box-shadow:0 6px 20px rgba(0,0,0,.28);pointer-events:none;animation:balaoEntra .14s ease-out}
+.balao[hidden]{display:none}
+.balao span{display:block;white-space:nowrap}
+.balao::after{content:'';position:absolute;left:calc(var(--sx,50%) - 6px);top:100%;border:6px solid transparent;border-top-color:light-dark(#14161a,#3a3a3c)}
+.balao.baixo::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:light-dark(#14161a,#3a3a3c)}
+@keyframes balaoEntra{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
 </style>
 </body>
 </html>
