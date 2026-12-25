@@ -414,11 +414,10 @@ function renderLista() {
     const d = new Date(Number(r.data.slice(0, 4)), Number(r.data.slice(5, 7)) - 1, Number(r.data.slice(8, 10)));
     const outroMes = r.mes !== state.mes, embaixo = outroMes ? MESES[d.getMonth()].slice(0, 3) + '/' + String(d.getFullYear()).slice(2) : SEM[d.getDay()];
     const tit = r.categoria || r.pagamento;
-    const sub = [r.nota, r.parcelas > 1 ? 'parcela ' + r.parcela + '/' + r.parcelas : '', r.aba === 'Casal' ? 'lista do casal' : 'lista ' + (r.aba === 'Alex' ? 'do Alex' : 'da Mari'), r.quem].filter(Boolean).join(' · ');
     const mais = r.pagamento === 'Entrada' || r.pagamento === 'Resgatar';
     const aberto = state.sel === r.id;
     return `<li class="${aberto ? 'sel' : ''}"><button type="button" class="lrow" data-id="${esc(r.id)}" aria-expanded="${aberto}"><span class="dia"><b>${esc(r.data.slice(8))}</b><span>${esc(embaixo)}</span></span>` +
-      `<span class="mid"><b>${esc(tit)}</b><span>${esc(sub)}</span></span>` +
+      `<span class="mid"><b>${esc(tit)}</b>${r.nota ? `<span class="lnota">${esc(r.nota)}</span>` : ''}<span class="lmeta">${esc(metaLanc(r))}</span></span>` +
       `<span class="dk c-cat">${r.categoria ? esc(r.categoria) : '<i class="semcat">—</i>'}</span><span class="dk c-nota">${esc([r.nota, r.parcelas > 1 ? 'parcela ' + r.parcela + '/' + r.parcelas : ''].filter(Boolean).join(' · '))}</span>` +
       `<span class="dk c-aba">${esc(r.aba || '')}</span><span class="dk c-quem">${esc(r.quem || '')}</span>` +
       `<span class="val"><b class="${mais ? 'entra' : ''}">${(() => {   // parte de quem está sendo visto: valor cheio riscado e, embaixo, a parte (como na fatura)
@@ -451,6 +450,28 @@ function autoriaLinhas(r) {   // texto do balão que aparece ao passar o mouse n
   if (a.edit) l.push('Editado por ' + (a.edit.nome || '—') + em(a.edit.quando));
   return l;
 }
+/* Lista no celular: anotação numa linha própria (até 2 linhas) e, embaixo, lista e pagador sempre à vista */
+const nomeLista = a => a === 'Casal' ? 'Lista do casal' : 'Lista ' + (a === 'Mari' ? 'da Mari' : 'do Alex');
+function rotuloQuem(r) {
+  const q = r.quem || QUEM_PADRAO[r.aba] || 'Os dois', p = String(r.pagamento || '');
+  if (p === 'Entrada') return ['Recebe', q];
+  if (p.startsWith('Pagar')) return ['Parte de', q];
+  return ['Pagador', q];
+}
+function metaLanc(r) {
+  const [rot, q] = rotuloQuem(r);
+  return [nomeLista(r.aba), rot + ': ' + q, r.parcelas > 1 ? 'parcela ' + r.parcela + '/' + r.parcelas : ''].filter(Boolean).map(t => t.replace(/ /g, '\u00a0')).join(' · ');   // quebra só entre um item e outro
+}
+function detalhesLanc(r) {   // ao tocar num lançamento: tudo por extenso (no computador largo a tabela já mostra)
+  const d = new Date(Number(r.data.slice(0, 4)), Number(r.data.slice(5, 7)) - 1, Number(r.data.slice(8, 10)));
+  const v = Number(r.valor) || 0, [rot, q] = rotuloQuem(r);
+  let quem = q;
+  if (q === 'Os dois' && rot === 'Pagador') { const a = share('Alex', r.categoria, r.mes); quem = `Os dois — Alex ${brl.format(v * a)} · Mari ${brl.format(v * (1 - a))}`; }
+  const linhas = [['Data', SEM[d.getDay()] + ', ' + r.data.slice(8) + '/' + r.data.slice(5, 7) + '/' + r.data.slice(0, 4)], ['Categoria', r.categoria || '—'],
+    ...(r.nota ? [['Anotação', r.nota]] : []), ['Lista', nomeLista(r.aba).replace('Lista ', '')], [rot, quem], ['Pagamento', r.pagamento || '—'],
+    ...(r.parcelas > 1 ? [['Parcela', r.parcela + ' de ' + r.parcelas]] : []), ['Valor', brl.format(v)]];
+  return `<dl class="ldet">${linhas.map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join('')}</dl>`;
+}
 function partePessoa(r, P) {   // quanto de um lançamento de outra lista é de P: Os dois = a % da categoria; quem = P = tudo
   const q = r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
   if (q === P) return 1;
@@ -459,9 +480,9 @@ function partePessoa(r, P) {   // quanto de um lançamento de outra lista é de 
 }
 function acoesLanc(r) {
   const irmas = r.grupo ? [...rows.values()].filter(x => x.grupo === r.grupo).length : 0, id = esc(r.id);
-  if (state.selDel && irmas > 1) return `<div class="lacoes"><button type="button" class="lex conf" data-acao="excluir" data-id="${id}">Só esta parcela</button>` +
+  if (state.selDel && irmas > 1) return detalhesLanc(r) + `<div class="lacoes"><button type="button" class="lex conf" data-acao="excluir" data-id="${id}">Só esta parcela</button>` +
     `<button type="button" class="lex conf" data-acao="excluirtodas" data-id="${id}">Todas as ${irmas} parcelas</button></div>`;
-  return `<div class="lacoes"><button type="button" class="led" data-acao="editar" data-id="${id}">Editar</button>` +
+  return detalhesLanc(r) + `<div class="lacoes"><button type="button" class="led" data-acao="editar" data-id="${id}">Editar</button>` +
     `<button type="button" class="lex${state.selDel ? ' conf' : ''}" data-acao="excluir" data-id="${id}">${state.selDel ? 'Toque de novo para excluir' : 'Excluir'}</button></div>`;
 }
 /* balão de quem lançou: aparece ao parar o mouse sobre um lançamento e some ao tirar */
