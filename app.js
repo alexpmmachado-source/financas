@@ -396,13 +396,11 @@ function renderLista() {
   list.sort(o.c === 'valor' ? (a, b) => o.d * ((Number(a.valor) || 0) - (Number(b.valor) || 0)) || cmp(b.data, a.data)
     : CHAVE ? (a, b) => o.d * COL.compare(CHAVE(a), CHAVE(b)) || cmp(b.data, a.data)
     : (a, b) => o.d * (cmp(a.data, b.data) || (a.criado || 0) - (b.criado || 0)));
-  const gastosTela = list.filter(ehGasto).reduce((s, r) => s + (Number(r.valor) || 0) * parteDe(r), 0);
   if (amplo) {
-    const gastos = list.filter(ehGasto).reduce((s, r) => s + (Number(r.valor) || 0) * parteDe(r), 0);
-    $('cnt').textContent = list.length ? list.length + (list.length === 1 ? ' resultado' : ' resultados') + (gastos ? ' · ' + brl.format(gastos) + ' em gastos' : '') : '';
+    $('cnt').textContent = list.length ? list.length + (list.length === 1 ? ' resultado' : ' resultados') : '';
     $('vazio').textContent = state.bescopo === 'tudo' ? 'Nada encontrado.' : 'Nada encontrado neste mês. Tente em "Todos os meses".';
   } else {
-    $('cnt').innerHTML = list.length ? esc(list.length + (list.length === 1 ? ' lançamento' : ' lançamentos')) + (gastosTela ? `<span class="dk"> · ${esc(brl.format(gastosTela))} em gastos</span>` : '') : '';
+    $('cnt').textContent = list.length ? list.length + (list.length === 1 ? ' lançamento' : ' lançamentos') : '';
     $('vazio').textContent = 'Nenhum lançamento neste mês.';
   }
   $('vazio').hidden = !(loaded && list.length === 0);
