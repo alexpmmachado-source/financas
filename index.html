@@ -724,7 +724,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=106"></script>
+<script type="module" src="./app.js?v=107"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -1100,6 +1100,23 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 .ldet dt{color:var(--mut)}
 .ldet dd{margin:0;overflow-wrap:anywhere;font-weight:600}
 @media (min-width:1240px){.ldet{display:none}}
+</style>
+<style>
+/* arrastar categoria entre Fixos e Variáveis bem à vista (v107) */
+.osec.sfx{--sc:light-dark(#2f5bd3,#6cb4ff)}
+.osec.svr{--sc:light-dark(#0b8a78,#5fe0c4)}
+.osec::before{background:color-mix(in srgb,var(--sc) 14%,transparent);border:2px dashed var(--sc);inset:-6px -10px -8px}
+.og.arr .osec.recebe .osh>b{box-shadow:0 0 0 2px var(--sc)}
+/* lugar onde ela vai cair: uma vaga tracejada na cor da parte */
+.orc li.arrastando{opacity:1;border-radius:12px;background:color-mix(in srgb,var(--sc) 12%,transparent);outline:2px dashed var(--sc);outline-offset:-2px}
+.orc li.arrastando>*{visibility:hidden}
+.orc li.arrastando .orow{background:none}
+/* a categoria que está na mão: sobe, ganha borda e etiqueta de destino */
+.fantul li{border:2px solid var(--gc,var(--line));transform:scale(1.04) rotate(-1deg);box-shadow:0 18px 40px rgba(0,0,0,.45);transition:border-color .15s}
+.fantul.pfx{--gc:light-dark(#2f5bd3,#6cb4ff)}
+.fantul.pvr{--gc:light-dark(#0b8a78,#5fe0c4)}
+.fantul::after{content:'Mover para ' attr(data-destino);position:absolute;right:14px;top:-14px;padding:5px 11px;border-radius:999px;background:var(--gc);color:light-dark(#fff,#0b1220);font-size:12.5px;font-weight:800;letter-spacing:.02em;box-shadow:0 4px 12px rgba(0,0,0,.3);opacity:0;transform:translateY(4px) scale(.9);transition:opacity .15s,transform .2s cubic-bezier(.34,1.56,.64,1)}
+.fantul.pfx::after,.fantul.pvr::after{opacity:1;transform:none}
 </style>
 </body>
 </html>
