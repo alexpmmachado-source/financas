@@ -716,7 +716,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=86"></script>
+<script type="module" src="./app.js?v=87"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -956,6 +956,21 @@ body.arrastando{-webkit-user-select:none;user-select:none;cursor:grabbing}
 @media (max-width:959px){main.wrap{touch-action:pan-y pinch-zoom}}
 body.swipando{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 body.swipando button:active,body.swipando .tabs a:active{transform:none}
+</style>
+<style>
+/* quem lançou: só no computador (coluna na tabela larga e frase ao abrir o lançamento) */
+.lpor,.list .lrow .c-por,.lhead button[data-ord=por]{display:none}
+@media (min-width:960px){
+  .list .lacoes .lpor{display:block;flex:1 1 auto;align-self:center;margin-right:auto;font-size:13px;color:var(--mut);text-align:left}
+}
+@media (min-width:1400px){
+  .list{--lcols:66px 140px minmax(0,1fr) 54px 70px 112px 100px 54px}
+  .list .lrow .c-por{display:block;order:3;grid-column:8;color:var(--mut)}
+  .list .lrow .c-por i{font-style:normal}
+  .list .lrow .c-por .ced{color:light-dark(var(--navy),#8fb0ff)}
+  .lhead button[data-ord=por]{display:block;text-align:left}
+  .lhead button[data-ord=valor]{text-align:right}
+}
 </style>
 </body>
 </html>

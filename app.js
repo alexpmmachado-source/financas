@@ -383,7 +383,7 @@ function renderLista() {
   if (buscando) list = list.filter(r => { const t = textoBusca(r); return termos.every(x => t.includes(x)); });
   baseFiltro = list; list = aplicaFiltros(list);
   const o = state.ordem || { c: 'data', d: -1 };
-  const CHAVE = { categoria: r => r.categoria || '\uffff', nota: r => r.nota || '', aba: r => r.aba || '', quem: r => r.quem || '', pagamento: r => r.pagamento || '' }[o.c];
+  const CHAVE = { categoria: r => r.categoria || '\uffff', nota: r => r.nota || '', aba: r => r.aba || '', quem: r => r.quem || '', pagamento: r => r.pagamento || '', por: r => autoria(r).nome || '\uffff' }[o.c];
   list.sort(o.c === 'valor' ? (a, b) => o.d * ((Number(a.valor) || 0) - (Number(b.valor) || 0)) || cmp(b.data, a.data)
     : CHAVE ? (a, b) => o.d * COL.compare(CHAVE(a), CHAVE(b)) || cmp(b.data, a.data)
     : (a, b) => o.d * (cmp(a.data, b.data) || (a.criado || 0) - (b.criado || 0)));
@@ -399,7 +399,7 @@ function renderLista() {
   $('vazio').hidden = !(loaded && list.length === 0);
   const LIM = 200, total = list.length;
   if (total > LIM) list = list.slice(0, LIM);
-  const COLS = [['data', 'Data'], ['categoria', 'Categoria'], ['nota', 'Anotação'], ['aba', 'Lista'], ['quem', 'Quem'], ['pagamento', 'Pagamento'], ['valor', 'Valor']];
+  const COLS = [['data', 'Data'], ['categoria', 'Categoria'], ['nota', 'Anotação'], ['aba', 'Lista'], ['quem', 'Quem'], ['pagamento', 'Pagamento'], ['valor', 'Valor'], ['por', 'Lançou']];
   const FF = state.filt, filtCol = { data: !!(FF.de || FF.ate), categoria: !!FF.categoria, quem: !!FF.quem, pagamento: !!FF.pagamento, valor: !!(FF.vmin || FF.vmax) };
   const cab = list.length ? `<li class="lhead">${COLS.map(([c, t]) => `<button type="button" data-ord="${c}" class="${o.c === c ? 'on' : ''}${filtCol[c] ? ' filt' : ''}">${t}${o.c === c ? (o.d < 0 ? ' ↓' : ' ↑') : ''}</button>`).join('')}</li>` : '';
   $('lista').innerHTML = cab + list.map(r => {
@@ -414,16 +414,42 @@ function renderLista() {
       `<span class="dk c-cat">${r.categoria ? esc(r.categoria) : '<i class="semcat">—</i>'}</span><span class="dk c-nota">${esc([r.nota, r.parcelas > 1 ? 'parcela ' + r.parcela + '/' + r.parcelas : ''].filter(Boolean).join(' · '))}</span>` +
       `<span class="dk c-aba">${esc(r.aba || '')}</span><span class="dk c-quem">${esc(r.quem || '')}</span>` +
       `<span class="val"><b class="${mais ? 'mais' : ''}">${mais ? '+ ' : ''}${esc(brl.format(Number(r.valor) || 0))}</b>` +
-      `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span></button>` +
+      `<span class="tag" style="--c:${esc(corPag(r.pagamento))};--fg:${fgPag(r.pagamento)}">${esc(r.pagamento)}</span></span>${autoriaCel(r)}</button>` +
       (aberto ? acoesLanc(r) : '') + `</li>`;
   }).join('') + (total > LIM ? `<li class="lmais">Mostrando ${LIM} de ${total}. Use a busca ou os filtros para ver menos.</li>` : '');
   renderFiltros();   // por último: o painel aberto se posiciona com a tela já montada
+}
+/* quem lançou: 'por' é quem criou; 'editPor'/'editEm', quem mudou por último pelo formulário.
+   Os lançados antes disso guardavam só 'pessoa' (quem salvou); os que vieram da planilha têm origem 'planilha'. */
+const dois = n => String(n).padStart(2, '0');
+function autorQuando(t, comAs) {
+  const d = new Date(Number(t)); if (!t || isNaN(d)) return '';
+  const dia = dois(d.getDate()) + '/' + dois(d.getMonth() + 1) + (d.getFullYear() !== new Date().getFullYear() ? '/' + String(d.getFullYear()).slice(2) : '');
+  return dia + (comAs ? ' às ' : ' ') + dois(d.getHours()) + ':' + dois(d.getMinutes());
+}
+function autoria(r) {
+  if (r.auto) return { tipo: 'auto', nome: 'Automático', quando: r.criado };
+  if (r.origem === 'planilha') return { tipo: 'planilha', nome: 'Planilha' };
+  return { nome: r.por || r.pessoa || '', quando: r.criado, edit: r.editPor ? { nome: r.editPor, quando: r.editEm } : null };
+}
+function autoriaCel(r) {   // coluna "Lançou" da tabela (computador): só o nome; o resto aparece ao parar o mouse ou abrir o lançamento
+  const a = autoria(r), nome = a.tipo === 'auto' ? 'Auto' : !a.tipo && a.nome ? esc(a.nome) : '<i>—</i>';
+  return `<span class="dk c-por" title="${esc(autoriaFrase(r))}">${nome}${a.edit ? '<i class="ced"> ✎</i>' : ''}</span>`;
+}
+function autoriaFrase(r) {   // linha das ações ao abrir um lançamento (computador)
+  const a = autoria(r);
+  if (a.tipo === 'planilha') return 'Veio da planilha';
+  if (a.tipo === 'auto') return 'Lançado automaticamente' + (a.quando ? ' em ' + autorQuando(a.quando, true) : '');
+  let t = a.nome ? 'Lançado por ' + a.nome + (a.quando ? ' em ' + autorQuando(a.quando, true) : '') : (a.quando ? 'Lançado em ' + autorQuando(a.quando, true) : '');
+  if (a.edit) t += (t ? ' · ' : '') + 'editado por ' + (a.edit.nome || '—') + (a.edit.quando ? ' em ' + autorQuando(a.edit.quando, true) : '');
+  return t;
 }
 function acoesLanc(r) {
   const irmas = r.grupo ? [...rows.values()].filter(x => x.grupo === r.grupo).length : 0, id = esc(r.id);
   if (state.selDel && irmas > 1) return `<div class="lacoes"><button type="button" class="lex conf" data-acao="excluir" data-id="${id}">Só esta parcela</button>` +
     `<button type="button" class="lex conf" data-acao="excluirtodas" data-id="${id}">Todas as ${irmas} parcelas</button></div>`;
-  return `<div class="lacoes"><button type="button" class="led" data-acao="editar" data-id="${id}">Editar</button>` +
+  const frase = autoriaFrase(r);
+  return `<div class="lacoes">${frase ? `<span class="lpor">${esc(frase)}</span>` : ''}<button type="button" class="led" data-acao="editar" data-id="${id}">Editar</button>` +
     `<button type="button" class="lex${state.selDel ? ' conf' : ''}" data-acao="excluir" data-id="${id}">${state.selDel ? 'Toque de novo para excluir' : 'Excluir'}</button></div>`;
 }
 function limpaBusca() { state.busca = ''; $('busca').value = ''; state.sel = null; state.selDel = false; renderLista(); }
@@ -597,7 +623,7 @@ function pagarFatura() {
     if (T <= 0.004) partes = [[pf.conta, val]];
     else { const a = Math.round(val * A / T * 100) / 100; partes = [['Alex', a], ['Mari', Math.round((val - a) * 100) / 100]].filter(p => p[1] > 0.004); }
   }
-  const base = { aba: pf.conta, data: d, mes: d.slice(0, 7), pagamento: 'Pagar ' + c, categoria: '', nota: 'Pagamento da fatura', pessoa: me || '', atualizado: agora };
+  const base = { aba: pf.conta, data: d, mes: d.slice(0, 7), pagamento: 'Pagar ' + c, categoria: '', nota: 'Pagamento da fatura', pessoa: me || '', por: me || '', atualizado: agora };
   const b = writeBatch(fs), ids = [];
   partes.forEach(([q, x], i) => { const ref = doc(collection(fs, 'lancamentos')); ids.push(ref.id); b.set(ref, { ...base, quem: q, valor: x, criado: agora + i }); });
   grava(b.commit());
@@ -1422,6 +1448,8 @@ function salvar() {
   if (state.edit) {
     const old = rows.get(state.edit) || {};
     const { id, ...resto } = old;
+    const mudou = ['aba', 'data', 'pagamento', 'categoria', 'valor', 'quem', 'nota'].some(k => String(old[k] ?? '') !== String(dados[k] ?? ''));
+    if (mudou) { dados.editPor = me || ''; dados.editEm = Date.now(); }   // quem mudou por último (só se mudou algo)
     grava(setDoc(doc(fs, 'lancamentos', state.edit), { ...resto, ...dados }));
     mostraFeito('Alteração salva', resumoFeito(dados), offline);
     state.edit = null;
@@ -1430,12 +1458,12 @@ function salvar() {
     for (let i = 0; i < n; i++) {
       const data = somaMesesData(f.data, i);
       b.set(i === 0 ? doc(fs, 'lancamentos', grupo) : doc(collection(fs, 'lancamentos')),
-        { ...dados, data, mes: data.slice(0, 7), valor: vals[i], parcela: i + 1, parcelas: n, grupo, criado: agora + i });
+        { ...dados, data, mes: data.slice(0, 7), valor: vals[i], parcela: i + 1, parcelas: n, grupo, por: me || '', criado: agora + i });
     }
     grava(b.commit());
     mostraFeito('Lançado!', n + 'x de ' + brl.format(vals[n - 1]) + ' · ' + (dados.categoria || dados.pagamento) + ' · até ' + mesCurto(somaMesesData(f.data, n - 1)), offline);
   } else {
-    dados.criado = Date.now();
+    dados.criado = Date.now(); dados.por = me || '';
     grava(setDoc(doc(collection(fs, 'lancamentos')), dados));
     mostraFeito('Lançado!', resumoFeito(dados), offline);
   }
