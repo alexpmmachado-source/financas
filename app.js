@@ -421,7 +421,7 @@ function renderLista() {
       `<span class="mid"><b>${esc(tit)}</b><span>${esc(sub)}</span></span>` +
       `<span class="dk c-cat">${r.categoria ? esc(r.categoria) : '<i class="semcat">—</i>'}</span><span class="dk c-nota">${esc([r.nota, r.parcelas > 1 ? 'parcela ' + r.parcela + '/' + r.parcelas : ''].filter(Boolean).join(' · '))}</span>` +
       `<span class="dk c-aba">${esc(r.aba || '')}</span><span class="dk c-quem">${esc(r.quem || '')}</span>` +
-      `<span class="val"><b class="${mais ? 'mais' : ''}">${(() => {   // parte de quem está sendo visto: valor cheio riscado e, embaixo, a parte (como na fatura)
+      `<span class="val"><b class="${mais ? 'entra' : ''}">${(() => {   // parte de quem está sendo visto: valor cheio riscado e, embaixo, a parte (como na fatura)
         const v = Number(r.valor) || 0, k = parteDe(r);
         return k < 1 ? `<s>${esc(brl.format(v))}</s>${esc(brl.format(v * k))}` : (mais ? '+ ' : '') + esc(brl.format(v));
       })()}</b>` +
