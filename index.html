@@ -54,7 +54,7 @@ h1,h2{margin:0;line-height:1.1}
 </style>
 <header class="top">
   <div class="in">
-    <div class="bar"><span class="brand">Finanças do casal</span><span class="tools"><button class="me" id="me" type="button">Conta</button></span></div>
+    <div class="bar"><span class="brand">Finanças do casal</span><span class="tools"><button class="atual" id="atualiza" type="button" aria-label="Atualizar o app" title="Atualizar o app"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.34 5.66" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M20 4v7h-7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg></button><button class="me" id="me" type="button">Conta</button></span></div>
     <div class="month"><button id="prev" type="button" aria-label="Mês anterior">‹</button><h1 id="mes">&nbsp;</h1><button id="next" type="button" aria-label="Próximo mês">›</button></div>
     <p class="total"><span class="slbl">Saldo</span><span class="stog" id="stog" role="group" aria-label="Saldo de quem"></span></p>
     <div class="sum" id="sum"><div><span>Em conta</span><b>0,00</b></div><div><span>Faturas</span><b>0,00</b></div><div><span>Nas caixinhas</span><b>0,00</b></div></div>
@@ -724,7 +724,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=95"></script>
+<script type="module" src="./app.js?v=96"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -1062,6 +1062,14 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 .cc>.fpagar{background:var(--soft);border-color:transparent}
 .cc>.fpaga{margin:0 2px 2px}
 .cc .flista,.cc .fvazio{background:var(--soft);border-color:transparent}
+</style>
+<style>
+/* botão discreto de atualizar o app (v96) */
+.atual{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:rgba(255,255,255,.10);color:#fff;display:grid;place-items:center;padding:0;opacity:.75}
+.atual svg{width:17px;height:17px}
+.atual.girando svg{animation:giraAtual .8s linear infinite}
+@keyframes giraAtual{to{transform:rotate(360deg)}}
+@media (hover:hover) and (pointer:fine){.atual:hover{opacity:1;background:rgba(255,255,255,.18)}}
 </style>
 </body>
 </html>

@@ -1,6 +1,6 @@
 // Guarda o app no aparelho: abre na hora, mesmo sem internet. Os dados ficam no cache do Firebase.
 // Quando sai uma versão nova, ela é baixada em segundo plano e o app mostra "Atualizar".
-const VERSAO = '95';
+const VERSAO = '96';
 const CACHE = 'financas-v' + VERSAO;
 const ARQUIVOS = ['./', './index.html', './app.js?v=' + VERSAO, './fb.js', './xlsx.mini.min.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon.png'];
@@ -24,6 +24,7 @@ self.addEventListener('fetch', e => {
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
+  if (url.searchParams.has('verifica')) return;   // botão de atualizar: confere direto no servidor
   const pagina = req.mode === 'navigate';
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);

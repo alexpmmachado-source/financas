@@ -2563,3 +2563,29 @@ if ('serviceWorker' in navigator) {
   });
 }
 $('novavb').addEventListener('click', () => location.reload());
+/* Botão de atualizar no topo: confere a versão publicada; se houver nova, baixa e recarrega o app */
+function esperaAtivar(reg, ms) {
+  return new Promise(ok => {
+    const sw = reg.installing || reg.waiting; if (!sw) { ok(true); return; }
+    const t = setTimeout(() => ok(false), ms);
+    sw.addEventListener('statechange', () => { if (sw.state === 'activated') { clearTimeout(t); ok(true); } });
+  });
+}
+async function atualizarApp() {
+  const b = $('atualiza'); if (b.classList.contains('girando')) return;
+  if (!navigator.onLine) { toast('Sem internet para atualizar.'); return; }
+  b.classList.add('girando');
+  try {
+    const html = await fetch('./index.html?verifica=' + Date.now(), { cache: 'no-store' }).then(r => r.text());
+    const nova = (html.match(/app\.js\?v=(\d+)/) || [])[1] || '';
+    if (nova && nova === MINHA_VERSAO) { b.classList.remove('girando'); toast('O app já está na versão mais nova.'); return; }
+    const reg = 'serviceWorker' in navigator ? await navigator.serviceWorker.getRegistration() : null;
+    let pronto = true;
+    if (reg) { await reg.update().catch(() => {}); pronto = await esperaAtivar(reg, 10000); }
+    if (!pronto && window.caches) for (const k of await caches.keys()) if (k.startsWith('financas-')) await caches.delete(k);   // demorou: busca tudo direto do servidor
+    try { sessionStorage.setItem('fc-atualizou', '1'); } catch (_) {}
+    location.reload();
+  } catch (_) { b.classList.remove('girando'); toast('Não deu para atualizar agora. Tente de novo.'); }
+}
+$('atualiza').addEventListener('click', atualizarApp);
+try { if (sessionStorage.getItem('fc-atualizou')) { sessionStorage.removeItem('fc-atualizou'); setTimeout(() => toast('App atualizado.'), 600); } } catch (_) {}
