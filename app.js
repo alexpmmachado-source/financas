@@ -264,11 +264,14 @@ function renderTopo() {
   // saldo de quem está usando o app (antes ficava na aba Saldo): em conta, faturas a pagar e caixinhas
   const P = saldoVisao || (me === 'Mari' ? 'Mari' : 'Alex'), sd = calcSaldo(P, state.mes);   // começa em quem está logado; Alex | Mari troca
   $('stog').innerHTML = segHTML(['Alex', 'Mari'], P);
-  const box = (rot, v, neg) => `<div><span>${rot}</span><b class="${neg && v < -0.004 ? 'neg' : ''}">${esc(num2.format(v))}</b></div>`;
-  $('sum').innerHTML = box('Em conta', sd.conta, true) + box('Faturas', sd.faturas) + box('Nas caixinhas', sd.caixinhas);
+  const box = (rot, v, neg, ir) => ir   // Faturas e Nas caixinhas levam para a aba delas
+    ? `<button type="button" class="ir" data-ir="${ir}" aria-label="${rot}: ${esc(num2.format(v))} — abrir ${ir === 'cartoes' ? 'Cartões' : 'Caixinhas'}"><span>${rot}</span><b>${esc(num2.format(v))}</b></button>`
+    : `<div><span>${rot}</span><b class="${neg && v < -0.004 ? 'neg' : ''}">${esc(num2.format(v))}</b></div>`;
+  $('sum').innerHTML = box('Em conta', sd.conta, true) + box('Faturas', sd.faturas, false, 'cartoes') + box('Nas caixinhas', sd.caixinhas, false, 'caixinhas');
   $('me').textContent = me ? 'Você: ' + me : 'Conta';
 }
 $('stog').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; pedeTrocaPerfil(b.dataset.v); });
+$('sum').addEventListener('click', e => { const b = e.target.closest('button[data-ir]'); if (b) trocaAba(b.dataset.ir); });
 /* Busca: sem diferença de maiúsculas e acentos; cada palavra precisa aparecer em algum lugar do lançamento
    (categoria, anotação, pagamento, quem, lista, valor, data ou nome do mês). */
 const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
