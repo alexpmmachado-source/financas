@@ -387,7 +387,8 @@ function renderLista() {
   let list = amplo && state.bescopo === 'tudo' ? [...rows.values()] : doMes();
   // Lista de uma pessoa: o que está na lista dela e também o que ela divide (Os dois) ou paga (quem = ela) nas outras listas
   const P = filtroV === 'Alex' || filtroV === 'Mari' ? filtroV : null;
-  const parteDe = r => !P || r.aba === P ? 1 : partePessoa(r, P);
+  const parteDe = r => !P ? 1 : r.aba !== P ? partePessoa(r, P)
+    : (r.quem || QUEM_PADRAO[r.aba]) === 'Os dois' ? share(P, r.categoria, r.mes) : 1;   // na própria lista, "Os dois" também mostra só a parte
   if (filtroV !== 'Todos') list = list.filter(r => r.aba === filtroV || (P && parteDe(r) > 0));
   if (buscando) list = list.filter(r => { const t = textoBusca(r); return termos.every(x => t.includes(x)); });
   baseFiltro = list; list = aplicaFiltros(list);
