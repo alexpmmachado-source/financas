@@ -263,7 +263,7 @@ function renderTopo() {
   $('sum').innerHTML = box('Em conta', sd.conta, true) + box('Faturas', sd.faturas) + box('Nas caixinhas', sd.caixinhas);
   $('me').textContent = me ? 'Você: ' + me : 'Conta';
 }
-$('stog').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; saldoVisao = b.dataset.v; renderTopo(); });
+$('stog').addEventListener('click', e => { const b = e.target.closest('button[data-v]'); if (!b) return; saldoVisao = b.dataset.v; renderTopo(); escolhePessoa(b.dataset.v); });
 /* Busca: sem diferença de maiúsculas e acentos; cada palavra precisa aparecer em algum lugar do lançamento
    (categoria, anotação, pagamento, quem, lista, valor, data ou nome do mês). */
 const semAcento = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
@@ -833,7 +833,7 @@ function resumoOrc(V, FV) {
   }
   return h + `</div>`;
 }
-$('ovisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.ovisao = b.dataset.v; orcSel = null; orcSelDel = false; renderOrcamento(true); });
+$('ovisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.ovisao = b.dataset.v; orcSel = null; orcSelDel = false; renderOrcamento(true); escolhePessoa(b.dataset.v); });
 const oed = { g: null, cat: null, esc: 'mes', btn: null };
 function fecharOed() { fechaTeclado(); $('oed').hidden = true; oed.sal = null; if (oed.btn && oed.btn.isConnected) oed.btn.focus(); else { const b = $('ogrupos').querySelector(`button[data-g="${CSS.escape(oed.g || '')}"][data-cat="${CSS.escape(oed.cat || '')}"]`); if (b) b.focus(); } }
 document.addEventListener('keydown', e => {
@@ -1401,15 +1401,29 @@ function grava(p) {
 }
 
 /* ---------- form events ---------- */
-$('aba').addEventListener('click', e => {
-  const b = e.target.closest('button'); if (!b) return;
-  const f = state.form, aba = b.dataset.v, L = LISTAS[aba];
+function trocaListaForm(aba) {
+  const f = state.form, L = LISTAS[aba]; if (!f || !L) return;
   f.aba = aba;
   if (f.cat && !L.cats.includes(f.cat)) { f.cat = ''; f.ok.cat = false; }
   if (f.pag && !L.pags.includes(f.pag)) { f.pag = ''; f.ok.pag = false; }
   if (f.passo !== 'valor' && !podeIr(f, f.passo)) f.passo = proxPasso(f);
-  renderForm();
+}
+$('aba').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  trocaListaForm(b.dataset.v); renderForm(); escolhePessoa(b.dataset.v);
 });
+/* A pessoa escolhida numa tela vale para todas: lista do novo lançamento e filtro da lista (Lançar), Orçamento,
+   Caixinhas e o saldo do topo. "Todos" (só existe no filtro) e "Casal" (o saldo é só de Alex ou Mari) não mexem onde não cabem.
+   O formulário só muda se não tiver nada preenchido, para não trocar a lista de um lançamento no meio. */
+function escolhePessoa(p) {
+  if (!ABAS.includes(p)) return;
+  if ((state.ovisao || me || 'Casal') !== p) { state.ovisao = p; orcSel = null; orcSelDel = false; agenda('orcamento'); }
+  if ((cx.visao || me || 'Casal') !== p) { cx.visao = p; cx.aberta = null; cx.edit = null; cx.del = null; rend.ed = null; agenda('caixinhas'); }
+  if (state.filtro !== p) { state.filtro = p; state.sel = null; state.selDel = false; agenda('lista'); }
+  const f = state.form;
+  if (f && f.aba !== p && !state.edit && !(num(f.valor) > 0) && !PASSOS.some(q => f.ok[q]) && !f.nota.trim()) { trocaListaForm(p); agenda('form'); }
+  if ((p === 'Alex' || p === 'Mari') && saldoVisao !== p) { saldoVisao = p; agenda('topo'); }
+}
 let escolhendo = false;
 function escolhe(passo, b, aplica) {
   if (escolhendo || !b || b.disabled) return;
@@ -1532,7 +1546,7 @@ $('lista').addEventListener('click', e => {
   erro(''); erroValor(''); renderForm();
   $('formcard').scrollIntoView({ behavior: 'smooth', block: 'start' });
 });
-$('filtro').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.filtro = b.dataset.v; state.sel = null; state.selDel = false; renderLista(); });
+$('filtro').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; state.filtro = b.dataset.v; state.sel = null; state.selDel = false; renderLista(); escolhePessoa(b.dataset.v); });
 function mudaMes(k) { state.mes = somaMes(state.mes, k); orcSel = null; agenda('topo', 'lista', 'faturas', 'orcamento', 'caixinhas'); desenha(); }
 $('prev').addEventListener('click', () => mudaMes(-1));
 $('next').addEventListener('click', () => mudaMes(1));
@@ -1770,7 +1784,7 @@ function renderCaixinhas(forcar) {
   $('cxgrupos').innerHTML = `<section class="card" aria-labelledby="cxgt"><h3 class="ogt cxgt" id="cxgt"><span>Caixinhas ${esc(donoNome(V))}</span></h3>${corpo}</section>`;
   atualizaAvisoCx();
 }
-$('cxvisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cx.visao = b.dataset.v; cx.aberta = null; cx.edit = null; cx.del = null; rend.ed = null; renderCaixinhas(true); });
+$('cxvisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cx.visao = b.dataset.v; cx.aberta = null; cx.edit = null; cx.del = null; rend.ed = null; renderCaixinhas(true); escolhePessoa(b.dataset.v); });
 function atualizaAvisoCx() {
   const el = $('cxaviso'); if (!el) return;
   const V = cx.visao || me || 'Casal', nome = cx.aberta && cx.aberta.startsWith(V + '|') ? cx.aberta.slice(V.length + 1) : null;
