@@ -944,6 +944,7 @@ function pegaCategoria(b, y) {
   const orig = document.createElement('li'); orig.className = 'origem'; orig.hidden = true;
   orig.innerHTML = `<span>${esc(b.dataset.cat)}</span><small>saindo daqui</small>`;
   li.after(orig); arr.orig = orig;
+  arr.sec0 = li.closest('.osec'); if (arr.sec0) arr.sec0.classList.add('saida');   // a parte de onde ela sai fica contornada o tempo todo
   if (navigator.vibrate) navigator.vibrate(15);
   addEventListener('pointermove', arrMove); addEventListener('pointerup', arrFim); addEventListener('pointercancel', arrCancela);
   posiciona(); arr.raf = requestAnimationFrame(arrRola);
@@ -977,7 +978,7 @@ function arrRola() {   // perto da borda da tela, rola sozinho
   arr.raf = requestAnimationFrame(arrRola);
 }
 function limpaArr() {
-  cancelAnimationFrame(arr.raf); arr.fant.remove(); if (arr.orig) arr.orig.remove();
+  cancelAnimationFrame(arr.raf); arr.fant.remove(); if (arr.orig) arr.orig.remove(); if (arr.sec0) arr.sec0.classList.remove('saida');
   arr.li.classList.remove('arrastando'); arr.card.classList.remove('arr'); document.body.classList.remove('arrastando');
   removeEventListener('pointermove', arrMove); removeEventListener('pointerup', arrFim); removeEventListener('pointercancel', arrCancela);
   arr = null; if (lp) lp.ate = Date.now() + 600;
