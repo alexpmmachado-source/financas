@@ -92,7 +92,7 @@ const rend = { servidor: false, movOk: false, cdi: null, buscando: null, timer: 
 let unsubs = [];
 const rows = new Map();
 const filtVazio = () => ({ categoria: null, quem: null, pagamento: null, vmin: '', vmax: '', de: '', ate: '' });
-const state = { mes: hoje().slice(0, 7), filtro: 'Todos', edit: null, form: null, ovisao: null, sel: null, selDel: false, busca: '', bescopo: 'mes', filt: filtVazio(), fAberto: null };
+const state = { mes: hoje().slice(0, 7), filtro: null, edit: null, form: null, ovisao: null, sel: null, selDel: false, busca: '', bescopo: 'mes', filt: filtVazio(), fAberto: null };
 function novoForm(aba) {
   aba = LISTAS[aba] ? aba : perfil();
   return { aba, valor: '', cat: '', pag: '', quem: '', data: hoje(), nota: '', parcelas: 1, passo: 'valor', ok: { valor: false, cat: false, pag: false, quem: false } };
@@ -378,8 +378,8 @@ document.addEventListener('click', e => {   // o caminho do clique é guardado n
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && state.fAberto) fechaFiltro(); });
 
 function renderLista() {
-  const filtroV = state.filtro === 'Todos' ? 'Todos' : naVisao(state.filtro);
-  $('filtro').innerHTML = segHTML(['Todos', 'Casal', perfil()], filtroV);
+  const filtroV = state.filtro === 'Todos' ? 'Todos' : naVisao(state.filtro || perfil());   // começa na pessoa do perfil
+  $('filtro').innerHTML = segHTML([perfil(), 'Casal', 'Todos'], filtroV);
   const termos = semAcento(state.busca).replace(/r\$/g, ' ').split(/\s+/).filter(Boolean), buscando = termos.length > 0, amplo = buscando || filtrosAtivos();
   $('blimpa').hidden = !state.busca; $('bescopo').hidden = !amplo;
   $('ltitle').textContent = amplo && state.bescopo === 'tudo' ? 'Todos os lançamentos' : 'Lançamentos do mês';
@@ -1458,7 +1458,7 @@ function escolhePessoa(p) {
   if (!ABAS.includes(p)) return;
   if (orcV() !== p) { state.ovisao = p; orcSel = null; orcSelDel = false; agenda('orcamento'); }
   if (cxV() !== p) { cx.visao = p; cx.aberta = null; cx.edit = null; cx.del = null; rend.ed = null; agenda('caixinhas'); }
-  if (state.filtro !== p) { state.filtro = p; state.sel = null; state.selDel = false; agenda('lista'); }
+  if ((state.filtro || perfil()) !== p) { state.filtro = p; state.sel = null; state.selDel = false; agenda('lista'); }
   const f = state.form;
   if (f && f.aba !== p && !state.edit && !(num(f.valor) > 0) && !PASSOS.some(q => f.ok[q]) && !f.nota.trim()) { trocaListaForm(p); agenda('form'); }
 }
