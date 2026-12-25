@@ -1763,8 +1763,8 @@ function renderCaixinhas(forcar) {
   if (!forcar && foco && foco.tagName === 'INPUT' && $('cxgrupos').contains(foco)) return;
   const corpo = cx.edit && cx.edit.dono === V ? corpoEdicaoCx(V)
     : (lis ? `<ul class="cxl">${lis}</ul>` : '<p class="nota">Nenhuma caixinha ainda. Toque em "Editar caixinhas" para criar.</p>') +
-      `<div class="edfoot"><button type="button" class="lnk" data-acao="cxeditar">Editar caixinhas</button></div>`;
-  $('cxgrupos').innerHTML = `<section class="card" aria-labelledby="cxgt"><h3 class="gtit" id="cxgt"><span>Caixinhas ${esc(donoNome(V))}</span></h3>${corpo}</section>`;
+      `<div class="edfoot"><button type="button" class="btn2" data-acao="cxeditar">Editar caixinhas</button></div>`;
+  $('cxgrupos').innerHTML = `<section class="card" aria-labelledby="cxgt"><h3 class="ogt cxgt" id="cxgt"><span>Caixinhas ${esc(donoNome(V))}</span></h3>${corpo}</section>`;
   atualizaAvisoCx();
 }
 $('cxvisao').addEventListener('click', e => { const b = e.target.closest('button'); if (!b) return; cx.visao = b.dataset.v; cx.aberta = null; cx.edit = null; cx.del = null; rend.ed = null; renderCaixinhas(true); });
@@ -2442,6 +2442,10 @@ function ativaValor(el) {
     if (r.bottom > topoTec - 12 || r.top < 0) el.scrollIntoView({ block: 'center', behavior: abrindo ? 'smooth' : 'auto' });
   });
 }
+const milhar = v => { const [i, d] = String(v).split(','); return i.replace(/\B(?=(\d{3})+(?!\d))/g, '.') + (d !== undefined ? ',' + d : ''); };
+function mostraVisores() { for (const el of document.querySelectorAll('.vin')) { const m = milhar(el.value || ''); if (el.dataset.show !== m) el.dataset.show = m; } }
+new MutationObserver(mostraVisores).observe(document.body, { subtree: true, childList: true, attributes: true, attributeFilter: ['value'] });
+mostraVisores();
 function fechaTeclado() {
   const el = tec.el && tec.el.isConnected ? tec.el : (tec.id ? $(tec.id) : null);
   if (el) el.classList.remove('ativo', 'sel');

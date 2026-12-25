@@ -350,7 +350,7 @@ button.pbtn:disabled{cursor:default;opacity:1}
   <section class="card" aria-labelledby="ftot">
     <h2 id="ftot">Faturas do mês</h2>
     <div class="pp" id="fpess"></div>
-    <p class="nota" id="fnota">Faturas por mês do calendário: compras no cartão menos os pagamentos do mês. Para pagar, toque em Pagar fatura no cartão.</p>
+    <p class="nota" id="fnota">Compras do mês no cartão menos os pagamentos do mês.</p>
   </section>
   <div class="cards" id="fcards"></div>
 </main>
@@ -431,7 +431,7 @@ button.pbtn:disabled{cursor:default;opacity:1}
     <div id="oresumo"></div>
   </section>
   <div id="ogrupos"></div>
-  <p class="nota" id="onota">Toque numa categoria para editar ou excluir. Gasto = compras do mês na categoria + o que foi guardado na caixinha; o resgate só desconta o que foi guardado no mesmo mês.</p>
+  <p class="nota" id="onota">Toque numa categoria para editar; segure e arraste para mudar de lugar. O que vai para a caixinha conta como gasto da categoria.</p>
 </main>
 <style>
 #cxgrupos{display:grid;gap:16px}
@@ -494,7 +494,7 @@ button.pbtn:disabled{cursor:default;opacity:1}
     <div class="ohero"><span>Total guardado</span><b id="cxtot">–</b></div>
   </section>
   <div id="cxgrupos"></div>
-  <p class="nota">Toque numa caixinha para ver os movimentos e lançar um novo. O que você lançar na tela Lançar com Guardar ou Resgatar, usando a categoria da caixinha, entra aqui sozinho.</p>
+  <p class="nota">Toque numa caixinha para ver os movimentos. Guardar e Resgatar lançados na tela Lançar entram aqui sozinhos.</p>
 </main>
 <div class="ed" id="oed" hidden role="dialog" aria-modal="true" aria-labelledby="oedt">
   <div>
@@ -717,7 +717,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=88"></script>
+<script type="module" src="./app.js?v=89"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -966,6 +966,15 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 .balao::after{content:'';position:absolute;left:calc(var(--sx,50%) - 6px);top:100%;border:6px solid transparent;border-top-color:light-dark(#14161a,#3a3a3c)}
 .balao.baixo::after{top:auto;bottom:100%;border-top-color:transparent;border-bottom-color:light-dark(#14161a,#3a3a3c)}
 @keyframes balaoEntra{from{opacity:0;transform:translateY(3px)}to{opacity:1;transform:none}}
+</style>
+<style>
+/* retoques finais (v89) */
+.vin[data-show]:not([value=""])::before{content:attr(data-show)}
+.cxgt{margin:0 0 4px}
+.btn2{border:1.5px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;min-height:38px;padding:0 16px;font-size:14px;font-weight:700}
+.conta .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.conta .actions #ctroca{grid-column:1/-1}
+.nota{text-wrap:pretty}
 </style>
 </body>
 </html>
