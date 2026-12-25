@@ -493,7 +493,7 @@ function calcSaldo(P, mes) {
   }
   const f = calcFaturas(mes);
   let faturas = 0;
-  for (const c of CARTOES) faturas += f[c][P];
+  for (const c of CARTOES) faturas += Math.round(zero(f[c][P]) * 100) / 100;   // parte de cada cartão já em centavos: sobras de arredondamento do rateio não viram ±0,01
   let caixinhas = 0;
   for (const n of CAIXINHAS[P] || []) caixinhas += saldoCx(P, n).saldo;
   for (const n of CAIXINHAS.Casal || []) caixinhas += share(P, n, mes) * saldoCx('Casal', n).saldo;
