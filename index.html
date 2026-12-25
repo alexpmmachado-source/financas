@@ -724,7 +724,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=101"></script>
+<script type="module" src="./app.js?v=102"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -1079,6 +1079,16 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 /* seletor de perfil um pouco maior (v101) */
 .stog{gap:3px;padding:3px}
 .stog button{font-size:14.5px;padding:6px 15px}
+</style>
+<style>
+/* perfil num quadro próprio, com o nome em cima dos botões (v102) */
+.total{display:grid;justify-items:center;gap:5px;width:max-content;margin:12px auto 0;padding:7px 8px 8px;border-radius:14px;background:light-dark(rgba(255,255,255,.1),rgba(255,255,255,.08));text-align:center}
+.total .slbl{display:block;font-size:12.5px;opacity:.85;line-height:1;vertical-align:baseline}
+.total .stog{margin:0;vertical-align:baseline}
+@media (min-width:960px){
+  .total{margin:8px 0 0;justify-self:end;align-self:center}
+  .total .stog{margin:0}
+}
 </style>
 </body>
 </html>
