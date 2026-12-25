@@ -717,7 +717,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=90"></script>
+<script type="module" src="./app.js?v=91"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -999,6 +999,38 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
   .cxdet .cxtipos{flex-wrap:nowrap;gap:6px}
   .cxdet .cxtipos button{flex:1 1 auto;justify-content:center;padding:0 10px;font-size:14px}
 }
+</style>
+<style>
+/* cartões com cara de cartão de crédito (v91): frente no formato do cartão, pagar e lançamentos embaixo */
+.cc{background:none;box-shadow:none;padding:0;color:var(--ink);gap:10px;align-content:start}
+.plast{position:relative;isolation:isolate;aspect-ratio:1.586;border-radius:16px;padding:16px 18px 14px;color:#fff;background:var(--g);display:grid;grid-template-rows:auto auto 1fr auto;gap:6px;line-height:1.25;
+  box-shadow:0 10px 24px -10px rgba(0,0,0,.55),0 2px 6px rgba(0,0,0,.18),inset 0 0 0 1px rgba(255,255,255,.12)}
+.plast::before{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;
+  background:radial-gradient(130% 90% at 0% 0%,rgba(255,255,255,.20),transparent 55%),linear-gradient(118deg,transparent 42%,rgba(255,255,255,.07) 50%,transparent 58%),radial-gradient(90% 70% at 100% 100%,rgba(0,0,0,.28),transparent 70%)}
+.plast header{display:flex;justify-content:space-between;align-items:center;gap:10px}
+.plast h3{margin:0;font-size:18px;letter-spacing:.01em;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.plast .nfc{width:22px;height:22px;opacity:.85;transform:rotate(0deg)}
+.plast .chip{display:block;width:42px;height:31px;border-radius:7px;margin-top:4px;
+  background:linear-gradient(90deg,transparent 30%,rgba(0,0,0,.18) 30% 33%,transparent 33% 67%,rgba(0,0,0,.18) 67% 70%,transparent 70%),linear-gradient(0deg,transparent 46%,rgba(0,0,0,.18) 46% 54%,transparent 54%),linear-gradient(135deg,#f1f1f1,#b9b9b9 55%,#d9d9d9);
+  box-shadow:inset 0 0 0 1px rgba(0,0,0,.18)}
+.plast .pmeio{align-self:end;display:grid;justify-items:start;gap:1px}
+.plast .prot{font-size:12px;opacity:.8;letter-spacing:.02em}
+.plast .fnum{padding:0 4px;margin-left:-4px;font-size:27px;letter-spacing:.01em;text-shadow:0 1px 2px rgba(0,0,0,.25)}
+.plast .sub{font-size:12.5px;opacity:.85}
+.plast .sp{gap:8px;margin-top:4px}
+.plast .fpes{background:rgba(255,255,255,.10);border-radius:10px;padding:6px 10px}
+.plast .fpes b{gap:6px}
+.plast .fpes span{font-size:11px;letter-spacing:.08em;text-transform:uppercase;opacity:.8}
+.plast .fpes b{font-size:15px}
+.plast .fpes[aria-expanded=true]{background:rgba(255,255,255,.26)}
+.cc>.fpagar{background:var(--soft);color:var(--ink);border:1.5px solid var(--line);min-height:44px}
+.cc>.fpagar:active{background:var(--soft)}
+.cc>.fpaga{background:var(--soft);color:light-dark(#2e7d32,#7fd18b);min-height:40px}
+.cc .flista,.cc .fvazio{background:var(--card);border:1px solid var(--line);color:var(--ink)}
+.cc .flista li{border-top-color:var(--line)}
+.cc .fd,.cc .fdesc small,.cc .fv s{color:var(--mut);opacity:1}
+.cc .fout{color:light-dark(#a35f00,#ffcc66)}
+@media (hover:hover) and (pointer:fine){.cc>.fpagar:hover{border-color:light-dark(var(--navy),#8fb0ff)}.plast .fpes:hover{background:rgba(255,255,255,.18)}}
 </style>
 </body>
 </html>

@@ -546,6 +546,7 @@ function calcSaldo(P, mes) {
   for (const n of CAIXINHAS.Casal || []) caixinhas += share(P, n, mes) * saldoCx('Casal', n).saldo;
   return { conta: zero(conta), faturas: zero(faturas), livre: zero(conta - faturas), caixinhas: zero(caixinhas) };
 }
+const NFC = '<svg class="nfc" viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 7.5a6 6 0 0 1 0 9M12 5a9.5 9.5 0 0 1 0 14M15.5 2.8a13 13 0 0 1 0 18.4" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg>';
 function renderFaturas() {
   const f = calcFaturas(state.mes), mesNome = nomeMes(state.mes);
   $('ftot').textContent = 'Faturas de ' + mesNome.split(' ')[0].toLowerCase();
@@ -559,9 +560,11 @@ function renderFaturas() {
     const aberto = fatAberta && fatAberta.startsWith(c + '|') ? fatAberta.slice(c.length + 1) : '';
     const num = (quem, val, cls, rot) => `<button type="button" class="${cls}" data-fat="${esc(c + '|' + quem)}" aria-expanded="${aberto === quem}"` +
       ` aria-label="${esc(rot + ': ' + brl.format(val) + ' — ver lançamentos')}">${rot !== 'Total' ? `<span>${esc(rot)}</span>` : ''}<b>${esc(brl.format(val))}<i class="chev" aria-hidden="true"></i></b></button>`;
-    return `<article class="cc" style="--g:${esc(gradCartao(c))}"><header><h3>${esc(c)}</h3>${num('total', total, 'fnum big', 'Total')}</header>` +
-      `<span class="sub">Compras ${esc(brl.format(x.compras))} · Pagamentos ${esc(brl.format(x.pagos))}</span>` +
-      `<div class="sp">${num('Alex', zero(x.Alex), 'fpes', 'Alex')}${num('Mari', zero(x.Mari), 'fpes', 'Mari')}</div>` +
+    return `<article class="cc"><div class="plast" style="--g:${esc(gradCartao(c))}">` +   // a frente do cartão, no formato de um cartão de crédito
+      `<header><h3>${esc(c)}</h3>${NFC}</header><i class="chip" aria-hidden="true"></i>` +
+      `<div class="pmeio"><span class="prot">Fatura de ${esc(mesNome.split(' ')[0].toLowerCase())}</span>${num('total', total, 'fnum big', 'Total')}` +
+      `<span class="sub">Compras ${esc(brl.format(x.compras))} · Pagamentos ${esc(brl.format(x.pagos))}</span></div>` +
+      `<div class="sp">${num('Alex', zero(x.Alex), 'fpes', 'Alex')}${num('Mari', zero(x.Mari), 'fpes', 'Mari')}</div></div>` +
       (total > 0.004 ? `<button type="button" class="fpagar" data-pagar="${esc(c)}">Pagar fatura</button>` : x.compras > 0.004 ? '<span class="fpaga">✓ Fatura paga</span>' : '') +
       (aberto ? listaFatura(itens, aberto, aberto === 'total' ? total : zero(x[aberto])) : '') + `</article>`;
   }).join('');
