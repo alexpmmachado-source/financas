@@ -717,7 +717,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=92"></script>
+<script type="module" src="./app.js?v=93"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -1045,6 +1045,13 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 .plast .pbase .sp{display:flex;gap:6px;margin:0}
 .plast .pbase h3{margin-left:auto;font-size:17px;letter-spacing:.02em;line-height:1.2;padding-bottom:2px}
 .plast .fpes{background:rgba(255,255,255,.08)}
+</style>
+<style>
+/* cada cartão num quadro próprio, junto do botão de pagar e da lista (v93) */
+.cc{background:var(--card);border:1px solid var(--line);border-radius:24px;padding:10px;gap:10px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.cc>.fpagar{background:var(--soft);border-color:transparent}
+.cc>.fpaga{margin:0 2px 2px}
+.cc .flista,.cc .fvazio{background:var(--soft);border-color:transparent}
 </style>
 </body>
 </html>
