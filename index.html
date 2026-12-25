@@ -717,7 +717,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=89"></script>
+<script type="module" src="./app.js?v=90"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -975,6 +975,30 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 .conta .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .conta .actions #ctroca{grid-column:1/-1}
 .nota{text-wrap:pretty}
+</style>
+<style>
+/* retoque do computador (v90): cabeçalho alinhado com as telas, saldo junto dos números, espaçamentos iguais */
+@media (min-width:960px){
+  .in{max-width:1264px}
+  #formcard{padding:22px}
+  #filtro{max-width:460px}
+  .tabs a:not([aria-current=page]):hover{background:rgba(255,255,255,.08)}
+}
+@media (min-width:960px) and (hover:hover) and (pointer:fine){
+  .seg button:not([aria-pressed=true]):hover{color:var(--ink);background:light-dark(rgba(0,32,96,.06),rgba(255,255,255,.06))}
+  .btn2:hover,.actions button:not(.primary):hover,.chips button:not([aria-pressed=true]):hover{border-color:light-dark(var(--navy),#8fb0ff)}
+  .month button:hover{background:rgba(255,255,255,.24)}
+}
+@media (min-width:1240px){
+  .in{grid-template-columns:auto minmax(0,1fr) auto}
+  .total{justify-self:end}
+  .sum{width:520px}
+}
+@media (min-width:1360px){
+  .cxdet{grid-template-columns:minmax(0,1.1fr) minmax(0,1fr)}
+  .cxdet .cxtipos{flex-wrap:nowrap;gap:6px}
+  .cxdet .cxtipos button{flex:1 1 auto;justify-content:center;padding:0 10px;font-size:14px}
+}
 </style>
 </body>
 </html>
