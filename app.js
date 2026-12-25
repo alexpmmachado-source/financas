@@ -108,7 +108,7 @@ function segHTML(items, sel) {
 }
 function renderForm() {
   const f = state.form, L = LISTAS[f.aba];
-  $('aba').innerHTML = segHTML(['Casal', perfil(), ...(f.aba !== 'Casal' && f.aba !== perfil() ? [f.aba] : [])], f.aba);   // editando lançamento da outra pessoa: a lista dela aparece só nessa hora
+  $('aba').innerHTML = segHTML([perfil(), 'Casal', ...(f.aba !== 'Casal' && f.aba !== perfil() ? [f.aba] : [])], f.aba);   // editando lançamento da outra pessoa: a lista dela aparece só nessa hora
   const colunas = cols => `<div class="cols" style="--n:${cols.length}">` + cols.map(([tit, itens]) => `<div class="col"><p class="ctit">${esc(tit)}</p>${itens || '<p class="cvazio">Nenhuma</p>'}</div>`).join('') + `</div>`;
   const btnCat = c => `<button type="button" data-v="${esc(c)}" aria-pressed="${c === f.cat}">${esc(c)}</button>`;
   // Duas colunas sem título: fixas à esquerda, variáveis à direita (grupo sem classificação: pela caixinha, como antes)
@@ -779,7 +779,7 @@ function renderOrcamento(forcar) {
   if (arr) return;   // arrastando uma categoria: desenha de novo quando soltar
   const V = orcV();
   $('otit').textContent = 'Orçamento de ' + nomeMes(state.mes).split(' ')[0].toLowerCase();
-  $('ovisao').innerHTML = segHTML(['Casal', perfil()], V);
+  $('ovisao').innerHTML = segHTML([perfil(), 'Casal'], V);
   if (!orcLoaded) { $('otot').textContent = '–'; $('osub').textContent = 'Carregando…'; $('ogrupos').innerHTML = '<section class="card"><p class="vazio">Carregando orçamento…</p></section>'; return; }
   const G = calcGastos(state.mes);
   let tO = 0, tG = 0, html = '';
@@ -1821,7 +1821,7 @@ function criarCaixinha(dono) {
 }
 function renderCaixinhas(forcar) {
   const V = cxV();
-  $('cxvisao').innerHTML = segHTML(['Casal', perfil()], V);
+  $('cxvisao').innerHTML = segHTML([perfil(), 'Casal'], V);
   if (!cxLoaded) { $('cxtot').textContent = '–'; $('cxgrupos').innerHTML = '<section class="card"><p class="vazio">Carregando caixinhas…</p></section>'; return; }
   const nomes = CAIXINHAS[V] || [];
   let total = 0, impostos = 0;
