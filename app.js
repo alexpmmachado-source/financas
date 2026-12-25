@@ -503,7 +503,8 @@ function renderFaturas() {
   const f = calcFaturas(state.mes), mesNome = nomeMes(state.mes);
   $('ftot').textContent = 'Faturas de ' + mesNome.split(' ')[0].toLowerCase();
   const tot = { Alex: 0, Mari: 0 };
-  for (const c of CARTOES) { tot.Alex += f[c].Alex; tot.Mari += f[c].Mari; }
+  const cent = x => Math.round(zero(x) * 100) / 100;   // soma das partes como aparecem nos cartões (mesmo número do topo)
+  for (const c of CARTOES) { tot.Alex += cent(f[c].Alex); tot.Mari += cent(f[c].Mari); }
   $('fpess').innerHTML = ['Alex', 'Mari'].map(p => `<div class="${p === me ? 'eu' : ''}"><span>${esc(p)}${p === me ? ' (você)' : ''}</span><b>${esc(brl.format(zero(tot[p])))}</b></div>`).join('');
   $('fcards').innerHTML = CARTOES.map(c => {
     const x = f[c], total = zero(x.Alex + x.Mari);
