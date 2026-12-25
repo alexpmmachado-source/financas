@@ -561,10 +561,10 @@ function renderFaturas() {
     const num = (quem, val, cls, rot) => `<button type="button" class="${cls}" data-fat="${esc(c + '|' + quem)}" aria-expanded="${aberto === quem}"` +
       ` aria-label="${esc(rot + ': ' + brl.format(val) + ' — ver lançamentos')}">${rot !== 'Total' ? `<span>${esc(rot)}</span>` : ''}<b>${esc(brl.format(val))}<i class="chev" aria-hidden="true"></i></b></button>`;
     return `<article class="cc"><div class="plast" style="--g:${esc(gradCartao(c))}">` +   // a frente do cartão, no formato de um cartão de crédito
-      `<header><h3>${esc(c)}</h3>${NFC}</header><i class="chip" aria-hidden="true"></i>` +
+      `<div class="ptopo"><i class="chip" aria-hidden="true"></i>${NFC}</div>` +
       `<div class="pmeio"><span class="prot">Fatura de ${esc(mesNome.split(' ')[0].toLowerCase())}</span>${num('total', total, 'fnum big', 'Total')}` +
       `<span class="sub">Compras ${esc(brl.format(x.compras))} · Pagamentos ${esc(brl.format(x.pagos))}</span></div>` +
-      `<div class="sp">${num('Alex', zero(x.Alex), 'fpes', 'Alex')}${num('Mari', zero(x.Mari), 'fpes', 'Mari')}</div></div>` +
+      `<div class="pbase"><div class="sp">${num('Alex', zero(x.Alex), 'fpes', 'Alex')}${num('Mari', zero(x.Mari), 'fpes', 'Mari')}</div><h3>${esc(c)}</h3></div></div>` +
       (total > 0.004 ? `<button type="button" class="fpagar" data-pagar="${esc(c)}">Pagar fatura</button>` : x.compras > 0.004 ? '<span class="fpaga">✓ Fatura paga</span>' : '') +
       (aberto ? listaFatura(itens, aberto, aberto === 'total' ? total : zero(x[aberto])) : '') + `</article>`;
   }).join('');

@@ -717,7 +717,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=91"></script>
+<script type="module" src="./app.js?v=92"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -1031,6 +1031,20 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 .cc .fd,.cc .fdesc small,.cc .fv s{color:var(--mut);opacity:1}
 .cc .fout{color:light-dark(#a35f00,#ffcc66)}
 @media (hover:hover) and (pointer:fine){.cc>.fpagar:hover{border-color:light-dark(var(--navy),#8fb0ff)}.plast .fpes:hover{background:rgba(255,255,255,.18)}}
+</style>
+<style>
+/* cartões mais perto dos reais (v92): chip e aproximação juntos no alto, nome do cartão no canto de baixo, acabamento fosco */
+.plast{grid-template-rows:auto 1fr auto;padding:18px 18px 14px}
+.plast::before{background:radial-gradient(120% 90% at 0% 0%,rgba(255,255,255,.12),transparent 60%),radial-gradient(90% 70% at 100% 100%,rgba(0,0,0,.22),transparent 70%)}
+.plast::after{content:'';position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;opacity:.09;mix-blend-mode:overlay;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E")}
+.plast .ptopo{display:flex;align-items:center;gap:10px}
+.plast .chip{margin-top:0}
+.plast .pmeio{align-self:center}
+.plast .pbase{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:8px 12px}
+.plast .pbase .sp{display:flex;gap:6px;margin:0}
+.plast .pbase h3{margin-left:auto;font-size:17px;letter-spacing:.02em;line-height:1.2;padding-bottom:2px}
+.plast .fpes{background:rgba(255,255,255,.08)}
 </style>
 </body>
 </html>
