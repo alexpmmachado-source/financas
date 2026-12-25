@@ -686,6 +686,13 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
     <div class="alt"><button id="vreenv" type="button">Mandar o e-mail de novo</button><button id="vsair" type="button">Usar outro e-mail</button></div>
   </div>
 </div>
+<div class="conta" id="trocap" hidden role="dialog" aria-modal="true" aria-labelledby="tptit">
+  <div>
+    <h2 id="tptit">Você tem certeza que quer trocar de perfil?</h2>
+    <p id="tptxt"></p>
+    <div class="actions"><button class="primary" id="tpsim" type="button">Trocar</button><button id="tpnao" type="button">Cancelar</button></div>
+  </div>
+</div>
 <div class="conta" id="conta" hidden role="dialog" aria-modal="true" aria-labelledby="ctit">
   <div>
     <h2 id="ctit">Sua conta</h2>
@@ -717,7 +724,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=94"></script>
+<script type="module" src="./app.js?v=95"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -974,6 +981,9 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 .btn2{border:1.5px solid var(--line);background:var(--soft);color:var(--ink);border-radius:999px;min-height:38px;padding:0 16px;font-size:14px;font-weight:700}
 .conta .actions{display:grid;grid-template-columns:1fr 1fr;gap:10px}
 .conta .actions #ctroca{grid-column:1/-1}
+#trocap .actions .primary{background:light-dark(var(--navy),#0a84ff);border-color:transparent}
+#trocap .actions{grid-template-columns:1.4fr 1fr}
+#trocap .actions button{white-space:nowrap;padding:0 12px;font-size:16px}
 .nota{text-wrap:pretty}
 </style>
 <style>
