@@ -724,7 +724,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=107"></script>
+<script type="module" src="./app.js?v=108"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -1116,7 +1116,15 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 .fantul.pfx{--gc:light-dark(#2f5bd3,#6cb4ff)}
 .fantul.pvr{--gc:light-dark(#0b8a78,#5fe0c4)}
 .fantul::after{content:'Mover para ' attr(data-destino);position:absolute;right:14px;top:-14px;padding:5px 11px;border-radius:999px;background:var(--gc);color:light-dark(#fff,#0b1220);font-size:12.5px;font-weight:800;letter-spacing:.02em;box-shadow:0 4px 12px rgba(0,0,0,.3);opacity:0;transform:translateY(4px) scale(.9);transition:opacity .15s,transform .2s cubic-bezier(.34,1.56,.64,1)}
-.fantul.pfx::after,.fantul.pvr::after{opacity:1;transform:none}
+.fantul.vai::after{opacity:1;transform:none}
+</style>
+<style>
+/* lugar de saída da categoria arrastada (v108) */
+.orc li.origem{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:4px 0;padding:13px 12px;border-radius:12px;outline:2px dashed color-mix(in srgb,var(--sc) 75%,transparent);outline-offset:-2px;background:repeating-linear-gradient(135deg,color-mix(in srgb,var(--sc) 10%,transparent) 0 8px,transparent 8px 16px)}
+.orc li.origem[hidden]{display:none}
+.orc li.origem span{font-weight:700;color:var(--ink);opacity:.55;text-decoration:line-through;text-decoration-thickness:1.5px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.orc li.origem small{font-size:11.5px;font-weight:800;letter-spacing:.05em;text-transform:uppercase;color:var(--sc);white-space:nowrap}
+.orc li.origem+li,.orc li+li.origem{border-top-color:transparent}
 </style>
 </body>
 </html>

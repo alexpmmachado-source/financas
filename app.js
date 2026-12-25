@@ -940,6 +940,10 @@ function pegaCategoria(b, y) {
   document.body.append(ul);
   li.classList.add('arrastando'); card.classList.add('arr'); document.body.classList.add('arrastando');
   arr = { li, card, g: b.dataset.g, cat: b.dataset.cat, fant: ul, dy: y - r.top, y, fixo0: fixoDe(b.dataset.g, b.dataset.cat), dom0: ordemCard(card), raf: 0 };
+  // marca de saída: fica no lugar de onde a categoria saiu, enquanto ela estiver sobre a outra parte
+  const orig = document.createElement('li'); orig.className = 'origem'; orig.hidden = true;
+  orig.innerHTML = `<span>${esc(b.dataset.cat)}</span><small>saindo daqui</small>`;
+  li.after(orig); arr.orig = orig;
   if (navigator.vibrate) navigator.vibrate(15);
   addEventListener('pointermove', arrMove); addEventListener('pointerup', arrFim); addEventListener('pointercancel', arrCancela);
   posiciona(); arr.raf = requestAnimationFrame(arrRola);
@@ -957,10 +961,11 @@ function posiciona() {
   const outra = (ul.dataset.fixo === '1') !== arr.fixo0;   // em cima da outra parte: ela se expande, como pasta no iPhone
   for (const s of secs) { const vz = s.querySelector('.ovz'); if (vz) vz.hidden = !!s.querySelector('ul.orc > li'); s.classList.toggle('recebe', outra && s === sec); }
   // a categoria arrastada mostra para onde vai: borda e etiqueta na cor da parte de destino
-  const destino = outra ? (ul.dataset.fixo === '1' ? 'Fixos' : 'Variáveis') : '';
+  const destino = outra ? (ul.dataset.fixo === '1' ? 'Fixos' : 'Variáveis') : '', aqui = ul.dataset.fixo === '1';
+  arr.fant.classList.toggle('pfx', aqui); arr.fant.classList.toggle('pvr', !aqui);   // a borda tem sempre a cor da parte em que ela está
+  if (arr.orig) arr.orig.hidden = !outra;
   if (arr.dest !== destino) {
-    arr.dest = destino; arr.fant.dataset.destino = destino;
-    arr.fant.classList.toggle('pfx', destino === 'Fixos'); arr.fant.classList.toggle('pvr', destino === 'Variáveis');
+    arr.dest = destino; arr.fant.dataset.destino = destino; arr.fant.classList.toggle('vai', !!destino);
     if (destino && navigator.vibrate) navigator.vibrate(12);
   }
 }
@@ -972,7 +977,7 @@ function arrRola() {   // perto da borda da tela, rola sozinho
   arr.raf = requestAnimationFrame(arrRola);
 }
 function limpaArr() {
-  cancelAnimationFrame(arr.raf); arr.fant.remove();
+  cancelAnimationFrame(arr.raf); arr.fant.remove(); if (arr.orig) arr.orig.remove();
   arr.li.classList.remove('arrastando'); arr.card.classList.remove('arr'); document.body.classList.remove('arrastando');
   removeEventListener('pointermove', arrMove); removeEventListener('pointerup', arrFim); removeEventListener('pointercancel', arrCancela);
   arr = null; if (lp) lp.ate = Date.now() + 600;
