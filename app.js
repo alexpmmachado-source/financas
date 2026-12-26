@@ -2354,12 +2354,13 @@ function blocoRendimentos(V, nome, itens) {   // rendimentos à parte, um por m�
   const sim = rendSim(V, nome);
   const meses = (sim ? sim.meses : itens.filter(it => it.auto).map(it => ({ mes: String(it.ref), valor: it.valor, lancado: true }))).slice().sort((a, b) => cmp(b.mes, a.mes));
   if (!meses.length && !ligado) return '';
-  const total = meses.reduce((t, x) => t + x.valor, 0), mostra = cx.rendTodos ? meses : meses.slice(0, 3);
-  const li = mostra.map(x => `<li><span class="rm">${esc(mesCurto(x.mes + '-01'))}</span>` +
+  if (!meses.length) return `<div class="cxrendi"><p class="rendtg vazio"><span>Rendimentos</span><small>aparecem depois do próximo dia útil</small></p></div>`;
+  // fechado: só o total, discreto; tocando abre a lista mês a mês
+  const total = meses.reduce((t, x) => t + x.valor, 0), aberto = !!cx.rendTodos;
+  const li = meses.map(x => `<li><span class="rm">${esc(mesCurto(x.mes + '-01'))}</span>` +
     `<span class="rn">${x.lancado ? '' : esc('até ' + dm(x.ate) + ' · entra em ' + dm(dia10(x.mes)))}</span><b>+ ${esc(brl.format(x.valor))}</b></li>`).join('');
-  return `<div class="cxrendi"><p class="lbl">Rendimentos${meses.length ? `<b>+ ${esc(brl.format(total))}</b>` : ''}</p>` +
-    (meses.length ? `<ul class="rendl">${li}</ul>` : '<p class="nota">O rendimento aparece aqui depois do próximo dia útil.</p>') +
-    (meses.length > 3 ? `<button type="button" class="lnk" data-acao="rendtodos">${cx.rendTodos ? 'Ver menos' : 'Ver todos os meses (' + meses.length + ')'}</button>` : '') + `</div>`;
+  return `<div class="cxrendi"><button type="button" class="rendtg" data-acao="rendtodos" aria-expanded="${aberto}"><span>Rendimentos</span><b>+ ${esc(brl.format(total))}</b><i aria-hidden="true">›</i></button>` +
+    (aberto ? `<ul class="rendl">${li}</ul>` : '') + `</div>`;
 }
 function abreEditorRend(V, nome) {
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
