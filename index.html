@@ -724,7 +724,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=117"></script>
+<script type="module" src="./app.js?v=118"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -1169,9 +1169,11 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 </style>
 <style>
 /* orçamento não gasto: toca para ver o que falta gastar em cada categoria (v117) */
-.ngbt .pt1 span{display:flex;align-items:center;gap:6px}
-.ngchev{font-style:normal;font-size:19px;line-height:1;font-weight:400;opacity:.55;transition:transform .2s}
-.ngbt[aria-expanded=true] .ngchev{transform:rotate(90deg)}
+.ngver{display:inline-flex;align-items:center;gap:5px;margin-top:9px;padding:6px 12px 6px 13px;border-radius:999px;background:light-dark(rgba(0,32,96,.07),rgba(143,176,255,.13));color:light-dark(var(--navy),#9dbaff);font-size:13px;font-weight:700}
+.ngver svg{width:15px;height:15px;transition:transform .2s}
+.ngbt[aria-expanded=true] .ngver svg{transform:rotate(180deg)}
+.ngbt:active .ngver{filter:brightness(1.15)}
+@media (hover:hover) and (pointer:fine){.ngbt:hover .ngver{background:light-dark(rgba(0,32,96,.12),rgba(143,176,255,.2))}}
 .ngl{list-style:none;margin:0 0 4px;padding:2px 0 0;display:grid}
 .ngl li{display:flex;justify-content:space-between;gap:12px;padding:8px 2px;border-top:1px solid var(--line);font-size:14.5px}
 .ngl li:first-child{border-top:0}

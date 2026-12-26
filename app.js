@@ -837,8 +837,9 @@ function painelOrc(L, V, tO) {
   }
   // não gasto: toca e abre a lista de quanto ainda falta gastar em cada categoria
   const ng = sobras.length
-    ? `<button type="button" class="pit pbt ngbt" id="onaog" aria-expanded="${orcSobrasAberto}"><div class="pt1"><span>Orçamento não gasto ${V === 'Casal' ? 'casal' : 'individual'}<i class="ngchev" aria-hidden="true">›</i></span><b>${esc(brl.format(naoGasto))}</b></div>` +
-      (orcSobrasAberto ? '' : `<small>${listaSobras}</small>`) + `</button>` +
+    ? `<button type="button" class="pit pbt ngbt" id="onaog" aria-expanded="${orcSobrasAberto}"><div class="pt1"><span>Orçamento não gasto ${V === 'Casal' ? 'casal' : 'individual'}</span><b>${esc(brl.format(naoGasto))}</b></div>` +
+      (orcSobrasAberto ? '' : `<small>${listaSobras}</small>`) +
+      `<span class="ngver">${orcSobrasAberto ? 'Ocultar' : 'Ver por categoria'}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>` +
       (orcSobrasAberto ? `<ul class="ngl">${sobras.map(r => `<li><span>${esc(r.cat)}</span><b>${esc(brl.format(r.x))}</b></li>`).join('')}</ul>` : '')
     : it('', 'Orçamento não gasto ' + (V === 'Casal' ? 'casal' : 'individual'), esc(brl.format(naoGasto)), listaSobras);
   return `<h3 class="ogt"><span>Resumo de ${esc(mesNome)}</span></h3><div class="painel">` + sal + tot + ng + `</div>`;
