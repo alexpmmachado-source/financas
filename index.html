@@ -724,7 +724,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=115"></script>
+<script type="module" src="./app.js?v=116"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -1161,6 +1161,11 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 .barra.fina i.alto{background:light-dark(#d99a1e,#e3b341)}
 .barra.fina i.passou{background:light-dark(#d64545,#f06a6a)}
 .orc .orow{gap:5px}
+</style>
+<style>
+/* barra do orçamento em degradê (v116): verde no começo, azul no meio, amarelo perto do limite; vermelho se passou */
+.barra.fina i.grad{background-image:linear-gradient(90deg,light-dark(#2f9e5b,#3fbf6f) 0%,light-dark(#2f9e5b,#3fbf6f) 8%,light-dark(#4a73d9,#5d8ad8) 50%,light-dark(#e0a92a,#e8bd45) 92%,light-dark(#e0a92a,#e8bd45) 100%);background-repeat:no-repeat;background-position:left center}
+.barra.fina i.passou{background:light-dark(#d64545,#f06a6a)}
 </style>
 </body>
 </html>

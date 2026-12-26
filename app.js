@@ -773,7 +773,8 @@ function linhaOrc(g, cat, o, gasto) {
     `<span class="o1"><b>${esc(cat)}</b>` +
     `<span class="ov"><span><span class="${passou ? 'neg' : ''}">${esc(brl.format(zero(gasto)))}</span> de <b>${esc(brl.format(o.v))}</b></span>` +
     `${o.mes ? '<span class="mes">valor só deste mês</span>' : ''}</span></span>` +
-    (o.v > 0 || gasto > 0.004 ? `<span class="barra fina"><i class="${cls}" style="width:${pct.toFixed(1)}%"></i></span>` : '') + `</button>` +   // sem orçamento e sem gasto: sem barra
+    // barra: degradê verde → azul → amarelo preso ao trilho inteiro, então quanto mais gasta, mais cores aparecem; passou do orçado: vermelho
+    (o.v > 0 || gasto > 0.004 ? `<span class="barra fina"><i class="${passou ? 'passou' : 'grad'}" style="width:${pct.toFixed(1)}%${!passou && pct > 0.5 ? ';background-size:' + (10000 / pct).toFixed(1) + '% 100%' : ''}"></i></span>` : '') + `</button>` +   // sem orçamento e sem gasto: sem barra
     (aberto ? `<div class="lacoes"><button type="button" class="led" data-lin="editar" data-g="${esc(g)}" data-c="${esc(cat)}">Editar</button>` +
       (ehBalde(cat) ? '' : `<button type="button" class="lex${orcSelDel ? ' conf' : ''}" data-lin="excluir" data-g="${esc(g)}" data-c="${esc(cat)}">${orcSelDel ? 'Toque de novo para excluir' : 'Excluir'}</button>`) + `</div>` : '') + `</li>`;
 }
