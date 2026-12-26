@@ -2203,13 +2203,13 @@ const somaDias = (d, n) => { const x = new Date(d + 'T12:00:00Z'); x.setUTCDate(
 const dm = d => String(d).slice(8, 10) + '/' + String(d).slice(5, 7);
 const fmtPct = p => String(Math.round(p * 100) / 100).replace('.', ',');
 const idRend = (dono, nome, mes) => 'rend-' + slug(dono) + '-' + slug(nome) + '-' + mes;
-const dia10 = mes => { let [a, m] = mes.split('-').map(Number); if (++m > 12) { m = 1; a++; } return a + '-' + String(m).padStart(2, '0') + '-10'; };   // o rendimento de um mês é lançado no dia 10 do mês seguinte
+const dia10 = mes => { let [a, m] = mes.split('-').map(Number); if (++m > 12) { m = 1; a++; } return quintoDiaUtil(a + '-' + String(m).padStart(2, '0')); };   // o rendimento de um mês é lançado (somado, uma vez) no 5º dia útil do mês seguinte
 const round2 = v => Math.round(v * 100) / 100;
 function rendMeses(dono, nome) {
   const lista = listaRend(dono + '|' + nome);
   return lista.some(e => e.pct > 0) && rend.cdi && rend.cdi.ultimo ? calculaRend(dono, nome, lista, rend.cdi) : new Map();
 }
-function rendSim(dono, nome) {   // rendimento de cada mês pela conta do banco; lancado = já virou lançamento no dia 10
+function rendSim(dono, nome) {   // rendimento de cada mês pela conta do banco; lancado = já virou lançamento no 5º dia útil do mês seguinte
   const lista = listaRend(dono + '|' + nome);
   if (!lista.some(e => e.pct > 0) || !rend.cdi || !rend.cdi.ultimo) return null;
   const meses = [...rendMeses(dono, nome)].map(([mes, a]) => ({ mes, valor: a.valor, ate: a.data, lancado: movs.has(idRend(dono, nome, mes)) }));
@@ -2374,7 +2374,7 @@ function editorRend() {
     `<div class="chips" role="group" aria-label="Rendimento">${[['0', 'Não rende'], ['100', '100% do CDI'], ['outro', 'Outro %']].map(([v, t]) => `<button type="button" data-rendp="${v}" aria-pressed="${e.modo === v}">${t}</button>`).join('')}</div>` +
     (e.modo === 'outro' ? `<label class="money rendpct"><button type="button" class="vin" id="rendpct" value="${esc(e.pct)}" data-ph="100" data-ok="Salvar" aria-label="Porcentagem do CDI"></button><span>% do CDI</span></label>` : '') +
     `<div class="two"><label>A partir de<input type="date" id="renddata" value="${esc(e.de)}"></label></div>` +
-    `<p class="nota">Use o mesmo % que o banco paga. O app pega o CDI de cada dia útil no Banco Central${a ? ' (hoje ' + fmtPct(Math.round(a * 100) / 100) + '% ao ano)' : ''}. O saldo da caixinha sobe a cada dia útil, e o rendimento de cada mês entra em Rendimentos no dia 10 do mês seguinte. É o valor antes do imposto de renda, que o banco só desconta quando você resgata.</p>` +
+    `<p class="nota">Use o mesmo % que o banco paga. O app pega o CDI de cada dia útil no Banco Central${a ? ' (hoje ' + fmtPct(Math.round(a * 100) / 100) + '% ao ano)' : ''}. O saldo da caixinha sobe a cada dia útil, e o rendimento de cada mês entra em Rendimentos, somado, no 5º dia útil do mês seguinte. É o valor antes do imposto de renda, que o banco só desconta quando você resgata.</p>` +
     `<div class="actions"><button class="primary" type="button" data-acao="rendsalvar">Salvar</button><button type="button" data-acao="rendcancelar">Cancelar</button></div></div>`;
 }
 function salvaRend() {
