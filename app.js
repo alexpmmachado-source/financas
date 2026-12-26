@@ -24,6 +24,10 @@ catch (_) { fs = initializeFirestore(fbApp, {}); }
 const ABAS = ['Casal', 'Alex', 'Mari'];
 const QUEM = ['Alex', 'Mari', 'Os dois'];
 const QUEM_PADRAO = { Casal: 'Os dois', Alex: 'Alex', Mari: 'Mari' };
+/* Pagador "Bayer" (só no perfil do Alex): o Alex paga e a Bayer devolve. Conta como dinheiro do Alex
+   (fatura e saldo), mas não entra em nenhum orçamento; uma Entrada com pagador Bayer é o reembolso. */
+const BAYER = 'Bayer';
+const qConta = q => q === BAYER ? 'Alex' : q;   // de quem sai o dinheiro
 let LISTAS = { Casal: { quem: 'Os dois', cats: [], pags: [] }, Alex: { quem: 'Alex', cats: [], pags: [] }, Mari: { quem: 'Mari', cats: [], pags: [] } };
 let COR = {}, CARTOES = [], GRAD = {}, ORC_CATS = { casal: [], Alex: [], Mari: [] }, PESSOAS = {};
 let pessoasCarregadas = false, listasDoc = null;
@@ -132,7 +136,7 @@ function renderForm() {
   gp[2].sort((a, b) => CARTOES.indexOf(a) - CARTOES.indexOf(b));
   const btnPag = p => `<button type="button" data-v="${esc(p)}" aria-pressed="${p === f.pag}" style="--c:${esc(corPag(p))};--fg:${fgPag(p)}">${esc(p)}</button>`;
   $('pags').innerHTML = colunas([['Conta', gp[1].map(btnPag).join('')], ['Cartões', gp[2].map(btnPag).join('')], ['Caixinhas', gp[0].map(btnPag).join('')]]);
-  $('quem').innerHTML = segHTML(QUEM, f.ok.quem ? f.quem : '');
+  $('quem').innerHTML = segHTML([...QUEM, ...(perfil() === 'Alex' || f.quem === BAYER ? [BAYER] : [])], f.ok.quem ? f.quem : '');
   $('semcat').setAttribute('aria-pressed', String(f.ok.cat && !f.cat));
   if ($('valor').value !== f.valor) $('valor').value = f.valor;
   if ($('data').value !== f.data) $('data').value = f.data;
@@ -457,6 +461,7 @@ function autoriaLinhas(r) {   // texto do balão que aparece ao passar o mouse n
 const nomeLista = a => a === 'Casal' ? 'Lista do casal' : 'Lista ' + (a === 'Mari' ? 'da Mari' : 'do Alex');
 function rotuloQuem(r) {
   const q = r.quem || QUEM_PADRAO[r.aba] || 'Os dois', p = String(r.pagamento || '');
+  if (q === BAYER) return p === 'Entrada' ? ['Reembolso', 'Bayer'] : ['Pagador', 'Bayer (reembolso)'];
   if (p === 'Entrada') return ['Recebe', q];
   if (p.startsWith('Pagar')) return ['Parte de', q];
   return ['Pagador', q];
@@ -476,7 +481,7 @@ function detalhesLanc(r) {   // ao tocar num lançamento: tudo por extenso (no c
   return `<dl class="ldet">${linhas.map(([k, x]) => `<dt>${esc(k)}</dt><dd>${esc(x)}</dd>`).join('')}</dl>`;
 }
 function partePessoa(r, P) {   // quanto de um lançamento de outra lista é de P: Os dois = a % da categoria; quem = P = tudo
-  const q = r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
+  const q = qConta(r.quem || QUEM_PADRAO[r.aba] || 'Os dois');
   if (q === P) return 1;
   if (q !== 'Os dois' || r.aba === P) return 0;
   return share(P, r.categoria, r.mes);
@@ -538,7 +543,7 @@ function calcFaturas(mes) {
     if (CARTOES.includes(pag)) { c = pag; s = 1; }
     else if (pag.startsWith('Pagar ') && CARTOES.includes(pag.slice(6))) { c = pag.slice(6); s = -1; }
     if (!c) continue;
-    const v = Number(r.valor) || 0, q = r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
+    const v = Number(r.valor) || 0, q = qConta(r.quem || QUEM_PADRAO[r.aba] || 'Os dois');
     const pa = q === 'Alex' ? 1 : q === 'Os dois' ? pctAlex(r.categoria, r.mes) : 0;
     const pm = q === 'Mari' ? 1 : q === 'Os dois' ? 1 - pctAlex(r.categoria, r.mes) : 0;
     res[c].Alex += v * s * pa; res[c].Mari += v * s * pm;
@@ -554,7 +559,7 @@ function calcSaldo(P, mes) {
   let conta = 0;
   for (const r of rows.values()) {
     if (!(String(r.data) <= ate)) continue;
-    const p = String(r.pagamento || ''), v = Number(r.valor) || 0, quem = r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
+    const p = String(r.pagamento || ''), v = Number(r.valor) || 0, quem = qConta(r.quem || QUEM_PADRAO[r.aba] || 'Os dois');
     const sai = p === 'Débito' || p.startsWith('Pagar');
     if (r.aba === P) {
       if (p === 'Entrada') conta += v;
@@ -616,12 +621,12 @@ function renderFaturas() {
 let fatAberta = null;
 function listaFatura(itens, V, soma) {
   const lis = itens.map(({ r, s }) => {
-    const v = Number(r.valor) || 0, q = r.quem || QUEM_PADRAO[r.aba] || 'Os dois';
+    const q0 = r.quem || QUEM_PADRAO[r.aba] || 'Os dois', v = Number(r.valor) || 0, q = qConta(q0);
     const parte = V === 'total' ? 1 : V === 'Alex' ? (q === 'Alex' ? 1 : q === 'Os dois' ? pctAlex(r.categoria, r.mes) : 0) : (q === 'Mari' ? 1 : q === 'Os dois' ? 1 - pctAlex(r.categoria, r.mes) : 0);
     if (!parte) return '';
     const lista = r.aba === 'Casal' ? 'Lista do casal' : 'Lista ' + (r.aba === 'Alex' ? 'do Alex' : 'da Mari');
     const outro = (r.aba === 'Alex' || r.aba === 'Mari') && (q === 'Alex' || q === 'Mari') && q !== r.aba;
-    const pagador = q === 'Os dois' ? 'Pagador: os dois (dividido)' : 'Pagador: ' + q;
+    const pagador = q0 === BAYER ? 'Pagador: Bayer (reembolso)' : q === 'Os dois' ? 'Pagador: os dois (dividido)' : 'Pagador: ' + q;
     const desc = ([r.nota, r.categoria].filter(Boolean).join(' · ') || (s < 0 ? 'Pagamento da fatura' : r.pagamento)) + (r.parcelas > 1 ? ' (' + r.parcela + '/' + r.parcelas + ')' : '');
     const sn = s < 0 ? '− ' : '';
     const valor = parte < 1 ? `<s>${sn}${esc(brl.format(v))}</s><b>${sn}${esc(brl.format(v * parte))}</b>` : `<b>${sn}${esc(brl.format(v))}</b>`;
@@ -734,7 +739,7 @@ function calcGastos(mes, ate) {
   for (const cat of casalCats) {
     const cxv = cxMes('Casal', cat);
     const C = { all: 0, dois: 0, Alex: 0, Mari: 0 }, S = { all: cxv, dois: cxv, Alex: 0, Mari: 0 };
-    for (const r of list) if (r.categoria === cat) {
+    for (const r of list) if (r.categoria === cat && q(r) !== BAYER) {
       const alvo = caixa(r) ? S : C, x = sg(r) * val(r), w = q(r);
       alvo.all += x; if (w === 'Os dois') alvo.dois += x; else if (w === 'Alex' || w === 'Mari') alvo[w] += x;
     }
@@ -742,10 +747,10 @@ function calcGastos(mes, ate) {
     for (const P of ['Alex', 'Mari']) G[P][cat] = gasto(C[P] + share(P, cat, mes) * C.dois, S[P] + share(P, cat, mes) * S.dois);
   }
   { let tot = 0, dois = 0; const meu = { Alex: 0, Mari: 0 };
-    for (const r of list) if (r.aba === 'Casal' && !String(r.pagamento).startsWith('Pagar') && !casalCats.includes(r.categoria)) { const x = val(r); tot += x; const w = q(r); if (w === 'Os dois') dois += x; else if (w in meu) meu[w] += x; }
+    for (const r of list) if (r.aba === 'Casal' && q(r) !== BAYER && !String(r.pagamento).startsWith('Pagar') && !casalCats.includes(r.categoria)) { const x = val(r); tot += x; const w = q(r); if (w === 'Os dois') dois += x; else if (w in meu) meu[w] += x; }
     G.casal['Outros Casal'] = tot; G.Alex['Outros Casal'] = meu.Alex + share('Alex', 'Outros Casal', mes) * dois; G.Mari['Outros Casal'] = meu.Mari + share('Mari', 'Outros Casal', mes) * dois; }
   for (const P of ['Alex', 'Mari']) {
-    const O = P === 'Alex' ? 'Mari' : 'Alex', dele = r => (r.aba === P && q(r) !== O) || (r.aba === O && q(r) === P);
+    const O = P === 'Alex' ? 'Mari' : 'Alex', dele = r => q(r) !== BAYER && ((r.aba === P && q(r) !== O) || (r.aba === O && q(r) === P));
     const ind = ordem(P).filter(c => c !== 'Outros Individual');
     for (const cat of ind) {
       let c = 0, g = cxMes(P, cat);
@@ -842,7 +847,19 @@ function painelOrc(L, V, tO) {
       `<span class="ngver">${orcSobrasAberto ? 'Ocultar' : 'Ver por categoria'}<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg></span></button>` +
       (orcSobrasAberto ? `<ul class="ngl">${sobras.map(r => `<li><span>${esc(r.cat)}</span><b>${esc(brl.format(r.x))}</b></li>`).join('')}</ul>` : '')
     : it('', 'Orçamento não gasto ' + (V === 'Casal' ? 'casal' : 'individual'), esc(brl.format(naoGasto)), listaSobras);
-  return `<h3 class="ogt"><span>Resumo de ${esc(mesNome)}</span></h3><div class="painel">` + sal + tot + ng + `</div>`;
+  let bay = '';
+  if (V === 'Alex') {   // quanto a Bayer ainda deve (tudo até o fim do mês que está aberto)
+    const ate = state.mes + '-31'; let gastos = 0, devolvido = 0;
+    for (const r of rows.values()) {
+      if (r.quem !== BAYER || !(String(r.data) <= ate)) continue;
+      const pg = String(r.pagamento || ''), v = Number(r.valor) || 0;
+      if (pg === 'Entrada') devolvido += v; else if (!pg.startsWith('Pagar') && pg !== 'Acerto') gastos += v;
+    }
+    const falta = gastos - devolvido;
+    if (gastos > 0.004 || devolvido > 0.004) bay = it('', 'A receber da Bayer', `<span class="${falta < -0.004 ? 'neg' : ''}">${esc(brl.format(zero(falta)))}</span>`,
+      'Gastos ' + esc(brl.format(gastos)) + ' · já devolvido ' + esc(brl.format(devolvido)) + (falta > 0.004 ? ' · lance o reembolso como Entrada com pagador Bayer' : ''));
+  }
+  return `<h3 class="ogt"><span>Resumo de ${esc(mesNome)}</span></h3><div class="painel">` + sal + tot + ng + bay + `</div>`;
 }
 /* Resumo: fixos x variáveis do mês e comparação com o mês anterior */
 function totalVisao(G, V) {
