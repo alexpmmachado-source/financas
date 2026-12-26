@@ -1,6 +1,6 @@
 // Guarda o app no aparelho: abre na hora, mesmo sem internet. Os dados ficam no cache do Firebase.
 // Quando sai uma versão nova, ela é baixada em segundo plano e o app mostra "Atualizar".
-const VERSAO = '116';
+const VERSAO = '117';
 const CACHE = 'financas-v' + VERSAO;
 const ARQUIVOS = ['./', './index.html', './app.js?v=' + VERSAO, './fb.js', './xlsx.mini.min.js', './manifest.webmanifest',
   './icon-192.png', './icon-512.png', './apple-touch-icon.png', './favicon.png'];

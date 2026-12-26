@@ -724,7 +724,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=116"></script>
+<script type="module" src="./app.js?v=117"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -1166,6 +1166,17 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 /* barra do orçamento em degradê (v116): verde no começo, azul no meio, amarelo perto do limite; vermelho se passou */
 .barra.fina i.grad{background-image:linear-gradient(90deg,light-dark(#2f9e5b,#3fbf6f) 0%,light-dark(#2f9e5b,#3fbf6f) 8%,light-dark(#4a73d9,#5d8ad8) 50%,light-dark(#e0a92a,#e8bd45) 92%,light-dark(#e0a92a,#e8bd45) 100%);background-repeat:no-repeat;background-position:left center}
 .barra.fina i.passou{background:light-dark(#d64545,#f06a6a)}
+</style>
+<style>
+/* orçamento não gasto: toca para ver o que falta gastar em cada categoria (v117) */
+.ngbt .pt1 span{display:flex;align-items:center;gap:6px}
+.ngchev{font-style:normal;font-size:19px;line-height:1;font-weight:400;opacity:.55;transition:transform .2s}
+.ngbt[aria-expanded=true] .ngchev{transform:rotate(90deg)}
+.ngl{list-style:none;margin:0 0 4px;padding:2px 0 0;display:grid}
+.ngl li{display:flex;justify-content:space-between;gap:12px;padding:8px 2px;border-top:1px solid var(--line);font-size:14.5px}
+.ngl li:first-child{border-top:0}
+.ngl li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.ngl li b{flex:none;font-weight:700;color:light-dark(#2e7d32,#7ed67f)}
 </style>
 </body>
 </html>

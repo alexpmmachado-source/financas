@@ -816,6 +816,7 @@ function renderOrcamento(forcar) {
   $('oresumo').innerHTML = painelOrc(LIN, V, tO);   // resumo no fim da página: salário, orçamento total e não gasto
 }
 /* Resumo do orçamento (fim da página): salário, orçamento total e o que ainda não foi gasto nas categorias */
+let orcSobrasAberto = false;
 function painelOrc(L, V, tO) {
   const mesNome = nomeMes(state.mes).split(' ')[0].toLowerCase();
   const sobras = L.filter(r => (V === 'Casal' ? r.g === 'casal' : r.g === V) && r.o - r.gasto > 0.004).map(r => ({ cat: r.cat, x: r.o - r.gasto })).sort((a, b) => b.x - a.x);
@@ -834,8 +835,13 @@ function painelOrc(L, V, tO) {
       ((x => x ? `<small>Entra sozinho · próximo ${esc(x.data.slice(8))}/${esc(x.data.slice(5, 7))}: ${esc(brl.format(x.valor))}</small>` : '')(proxSalario(V))) + `</button>`;
     tot = it('', 'Orçamento total', esc(brl.format(tO)), S.def && S.v > 0 ? (dif >= -0.004 ? 'Sobram ' + esc(brl.format(dif)) + ' do salário' : '<span class="neg">Passa ' + esc(brl.format(-dif)) + ' do salário</span>') : '');
   }
-  return `<h3 class="ogt"><span>Resumo de ${esc(mesNome)}</span></h3><div class="painel">` + sal + tot +
-    it('', 'Orçamento não gasto ' + (V === 'Casal' ? 'casal' : 'individual'), esc(brl.format(naoGasto)), listaSobras) + `</div>`;
+  // não gasto: toca e abre a lista de quanto ainda falta gastar em cada categoria
+  const ng = sobras.length
+    ? `<button type="button" class="pit pbt ngbt" id="onaog" aria-expanded="${orcSobrasAberto}"><div class="pt1"><span>Orçamento não gasto ${V === 'Casal' ? 'casal' : 'individual'}<i class="ngchev" aria-hidden="true">›</i></span><b>${esc(brl.format(naoGasto))}</b></div>` +
+      (orcSobrasAberto ? '' : `<small>${listaSobras}</small>`) + `</button>` +
+      (orcSobrasAberto ? `<ul class="ngl">${sobras.map(r => `<li><span>${esc(r.cat)}</span><b>${esc(brl.format(r.x))}</b></li>`).join('')}</ul>` : '')
+    : it('', 'Orçamento não gasto ' + (V === 'Casal' ? 'casal' : 'individual'), esc(brl.format(naoGasto)), listaSobras);
+  return `<h3 class="ogt"><span>Resumo de ${esc(mesNome)}</span></h3><div class="painel">` + sal + tot + ng + `</div>`;
 }
 /* Resumo: fixos x variáveis do mês e comparação com o mês anterior */
 function totalVisao(G, V) {
@@ -1088,7 +1094,10 @@ $('oed').addEventListener('click', e => { if (e.target === $('oed')) fecharOed()
 $('oval').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); salvarOrc(); } });
 $('ocatx').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); focaValor(); } });
 $('osalvar').addEventListener('click', salvarOrc);
-$('oresumo').addEventListener('click', e => { if (e.target.closest('#osal')) abrirSalario(orcV()); });
+$('oresumo').addEventListener('click', e => {
+  if (e.target.closest('#osal')) abrirSalario(orcV());
+  else if (e.target.closest('#onaog')) { orcSobrasAberto = !orcSobrasAberto; renderOrcamento(true); }
+});
 /* ---------- salário automático: entra como "Entrada" no 5º dia útil de cada mês ----------
    Dia útil = segunda a sexta, sem feriado nacional nem os dias em que os bancos fecham (Carnaval, Sexta-feira Santa,
    Corpus Christi). Um lançamento por mês com id fixo (sal-Alex-AAAA-MM), para dois aparelhos não lançarem em dobro;
