@@ -724,7 +724,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=114"></script>
+<script type="module" src="./app.js?v=115"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -1153,6 +1153,14 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 .rendtg.vazio small{font-size:12px;font-weight:400}
 .cxrendi .rendl{margin-top:4px}
 @media (hover:hover) and (pointer:fine){button.rendtg:hover{color:var(--ink)}}
+</style>
+<style>
+/* barras do orçamento mais discretas (v115): linha fina, trilho quase invisível, cores suaves */
+.barra.fina{height:3px;margin:2px 0 0;background:light-dark(rgba(0,32,96,.07),rgba(255,255,255,.08))}
+.barra.fina i{background:light-dark(#6d86c9,#5d8ad8)}
+.barra.fina i.alto{background:light-dark(#d99a1e,#e3b341)}
+.barra.fina i.passou{background:light-dark(#d64545,#f06a6a)}
+.orc .orow{gap:5px}
 </style>
 </body>
 </html>
