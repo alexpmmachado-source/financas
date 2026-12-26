@@ -724,7 +724,7 @@ body:has(#desfaz:not([hidden])) .toast{bottom:calc(84px + env(safe-area-inset-bo
 .cadd button{flex:none;border:0;background:var(--navy);color:#fff;border-radius:12px;min-height:46px;padding:0 16px;font-weight:700;font-size:15px}
 </style>
 
-<script type="module" src="./app.js?v=118"></script>
+<script type="module" src="./app.js?v=119"></script>
 <style>
 /* ---------- computador: usa a tela larga (mesmo app, mesmo endereço) ---------- */
 .dk,.list .lhead{display:none}
@@ -1179,6 +1179,10 @@ body.swipando button:active,body.swipando .tabs a:active{transform:none}
 .ngl li:first-child{border-top:0}
 .ngl li span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .ngl li b{flex:none;font-weight:700;color:light-dark(#2e7d32,#7ed67f)}
+</style>
+<style>
+/* separador do resumo reto também nos itens que são botão (v119) */
+.painel .pit.pbt{border-radius:0}
 </style>
 </body>
 </html>
