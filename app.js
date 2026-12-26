@@ -2355,12 +2355,15 @@ function blocoRendimentos(V, nome, itens) {   // rendimentos à parte, um por m�
   const meses = (sim ? sim.meses : itens.filter(it => it.auto).map(it => ({ mes: String(it.ref), valor: it.valor, lancado: true }))).slice().sort((a, b) => cmp(b.mes, a.mes));
   if (!meses.length && !ligado) return '';
   if (!meses.length) return `<div class="cxrendi"><p class="rendtg vazio"><span>Rendimentos</span><small>aparecem depois do próximo dia útil</small></p></div>`;
-  // fechado: só o total, discreto; tocando abre a lista mês a mês
-  const total = meses.reduce((t, x) => t + x.valor, 0), aberto = !!cx.rendTodos;
-  const li = meses.map(x => `<li><span class="rm">${esc(mesCurto(x.mes + '-01'))}</span>` +
-    `<span class="rn">${x.lancado ? '' : esc('até ' + dm(x.ate) + ' · entra em ' + dm(dia10(x.mes)))}</span><b>+ ${esc(brl.format(x.valor))}</b></li>`).join('');
+  // fechado: só o total, discreto; tocando abre a lista mês a mês. Valores líquidos: o bruto menos o IR/IOF que sairia num resgate hoje
+  const bruto = meses.reduce((t, x) => t + x.valor, 0), l = liquidoCx(V, nome), aberto = !!cx.rendTodos;
+  const total = l ? Math.max(0, round2(bruto - (l.bruto - l.liq))) : round2(bruto), f = bruto > 0 ? total / bruto : 1;
+  const liq = meses.map(x => round2(x.valor * f));
+  if (liq.length) liq[0] = round2(liq[0] + total - liq.reduce((t, v) => t + v, 0));   // a soma dos meses bate com o total (ajuste de centavos no mês mais recente)
+  const li = meses.map((x, i) => `<li><span class="rm">${esc(mesCurto(x.mes + '-01'))}</span>` +
+    `<span class="rn">${x.lancado ? '' : esc('até ' + dm(x.ate) + ' · entra em ' + dm(dia10(x.mes)))}</span><b>+ ${esc(brl.format(liq[i]))}</b></li>`).join('');
   return `<div class="cxrendi"><button type="button" class="rendtg" data-acao="rendtodos" aria-expanded="${aberto}"><span>Rendimentos</span><b>+ ${esc(brl.format(total))}</b><i aria-hidden="true">›</i></button>` +
-    (aberto ? `<ul class="rendl">${li}</ul>` : '') + `</div>`;
+    (aberto ? `<ul class="rendl">${li}</ul>` + (l && bruto - total >= 0.005 ? `<p class="nota">Valores líquidos: já sem o IR${l.iof >= 0.005 ? ' e o IOF' : ''} de um resgate hoje (${esc(brl.format(bruto - total))}). Bruto: ${esc(brl.format(bruto))}.</p>` : '') : '') + `</div>`;
 }
 function abreEditorRend(V, nome) {
   if (!canWrite) { toast('Este e-mail não tem acesso para mudar.'); return; }
